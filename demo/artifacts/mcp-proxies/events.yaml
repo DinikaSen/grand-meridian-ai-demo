@@ -1,0 +1,20 @@
+# Meridian Events & Venues — meetings, event spaces, catering and AV.
+#
+# Consumed by neither sample app, deliberately: it is the entry an external
+# agent finds in the catalogue that the demo's own apps did not already have.
+# Published with two subscription plans so the hub shows commercial structure
+# rather than one generic tier on everything.
+id: meridian-events
+displayName: Meridian Events and Venues
+version: v1.0
+description: >-
+  Meeting rooms and event spaces across Meridian Hotels, for corporate event
+  planners and travel managers. Search spaces by capacity and layout
+  (theatre, banquet, cabaret, boardroom, u-shape), check a date, compare
+  catering packages and AV hire, and estimate the total cost of an event.
+  Validates capacity and package minimums before quoting.
+context: /meridian-events
+mcpSpecVersion: "2025-06-18"
+upstream:
+  main:
+    url: http://${PRIVATE_IP}:8104/mcp

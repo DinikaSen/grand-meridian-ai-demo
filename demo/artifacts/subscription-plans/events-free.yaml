@@ -1,0 +1,15 @@
+# Events & Venues, free tier. Deliberately low: the demo beat is subscribing
+# a developer to this plan, hitting the limit live, then showing the same
+# MCP answering freely on the partner plan.
+#
+# 10 a minute is low enough to trip by hand in front of an audience and high
+# enough that a normal walkthrough does not trip it by accident.
+id: events-free
+displayName: Events Free
+status: ACTIVE
+limits:
+  - limitType: REQUEST_COUNT
+    timeUnit: MINUTE
+    timeAmount: 1
+    limitCount: 10
+    stopOnQuotaReach: true

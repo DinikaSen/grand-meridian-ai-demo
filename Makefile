@@ -2,7 +2,7 @@
 # Everything here is rerunnable; nothing is destructive except `destroy`,
 # which asks you to type the deployment name first.
 
-.PHONY: help infra bootstrap certs workspace thunderid gateway register mcp all health \
+.PHONY: help infra bootstrap certs workspace thunderid gateway register mcp artifacts artifacts-dry all health \
         start stop status logs ssh destroy
 
 help:          ## show this help
@@ -27,6 +27,10 @@ register:      ## register the gateway with the control plane (single-use token)
 # --- demo content ------------------------------------------------------------
 mcp:           ## build and start the four Meridian MCP servers on the VM
 	bash scripts/deploy-mcp.sh
+artifacts:     ## apply demo/artifacts/ to the control plane and deploy them
+	bash scripts/apply-artifacts.sh
+artifacts-dry: ## show what applying the artifacts would change
+	bash scripts/apply-artifacts.sh --dry-run
 
 all: infra bootstrap certs workspace thunderid gateway   ## everything except register
 

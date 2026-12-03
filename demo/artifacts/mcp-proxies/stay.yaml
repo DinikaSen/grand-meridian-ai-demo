@@ -1,0 +1,19 @@
+# Meridian Stay — a signed-in guest's own bookings and loyalty.
+#
+# The on-behalf-of story. Every tool acts as the end user the gateway
+# authenticated, never as the application. Which tools a caller sees is
+# decided from the tier and role claims in their ThunderID token.
+id: meridian-stay
+displayName: Meridian Stay
+version: v1.0
+description: >-
+  A signed-in Meridian Circle member's own bookings, loyalty tier and points,
+  and stay preferences. Modify or cancel a booking, request late check-out or
+  a suite upgrade, and set room preferences. Front desk staff additionally get
+  tools to look up any guest's booking, assign rooms and approve upgrades.
+  Requires an end-user token; every response is scoped to the caller.
+context: /meridian-stay
+mcpSpecVersion: "2025-06-18"
+upstream:
+  main:
+    url: http://${PRIVATE_IP}:8103/mcp

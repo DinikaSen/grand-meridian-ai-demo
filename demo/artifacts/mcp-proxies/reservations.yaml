@@ -1,0 +1,19 @@
+# Meridian Reservations — room search (open) and booking (gated).
+#
+# The authorization beat. create_booking is a real tool on the back end; the
+# mcp-authz policy is what hides it from anonymous callers. Detach the policy
+# and the tool appears, with no change to the server.
+id: meridian-reservations
+displayName: Meridian Reservations
+version: v1.0
+description: >-
+  Room availability, rates and booking across Meridian Hotels. Search room
+  types, check availability and total price for a stay, and compare the
+  Flexible, Advance Purchase and Member rate plans. Searching is open to
+  anyone. Creating a booking commits inventory in a guest's name and requires
+  a signed-in user.
+context: /meridian-reservations
+mcpSpecVersion: "2025-06-18"
+upstream:
+  main:
+    url: http://${PRIVATE_IP}:8102/mcp

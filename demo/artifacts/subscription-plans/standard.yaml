@@ -1,0 +1,11 @@
+# The default plan for the three MCPs the sample apps use. Generous enough
+# that a demo never hits it by accident.
+id: standard
+displayName: Standard
+status: ACTIVE
+limits:
+  - limitType: REQUEST_COUNT
+    timeUnit: MINUTE
+    timeAmount: 1
+    limitCount: 1000
+    stopOnQuotaReach: true

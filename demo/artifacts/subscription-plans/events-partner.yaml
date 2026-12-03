@@ -1,0 +1,12 @@
+# Events & Venues, partner tier. The same MCP, a different commercial
+# agreement — which is the point: the catalogue carries structure, not just
+# links.
+id: events-partner
+displayName: Events Partner
+status: ACTIVE
+limits:
+  - limitType: REQUEST_COUNT
+    timeUnit: MINUTE
+    timeAmount: 1
+    limitCount: 1000
+    stopOnQuotaReach: true
