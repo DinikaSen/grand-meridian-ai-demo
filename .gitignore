@@ -22,3 +22,7 @@ packs/
 __pycache__/
 *.pyc
 .venv/
+
+# Sample app local config (copy from .env.example).
+demo/apps/*/.env
+demo/apps/*/.env.local

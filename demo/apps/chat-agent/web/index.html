@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meridian Hotels assistant</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="shell">
+
+  <header class="top">
+    <div class="brand">
+      <h1>Meridian Hotels</h1>
+      <span class="sub">guest assistant</span>
+    </div>
+
+    <label class="toggle" id="guardToggle" data-on="true" title="Switches which gateway proxy this app calls">
+      <input type="checkbox" id="guardInput" checked>
+      <span class="track"></span>
+      <span>Guardrails <span class="label-on">on</span><span class="label-off">off</span></span>
+    </label>
+
+    <span class="spacer"></span>
+    <span class="sub" id="modelLabel"></span>
+    <button class="ghost" id="resetBtn">New conversation</button>
+  </header>
+
+  <main class="cols" id="cols">
+    <section class="col">
+      <div class="prompts" id="prompts"></div>
+      <div class="messages" id="messages">
+        <div class="empty" id="emptyState">
+          Ask about rooms, rates or a property — or pick one of the prompts above.
+        </div>
+      </div>
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" placeholder="Ask about a Meridian property…" autocomplete="off"></textarea>
+        <button class="primary" type="submit" id="sendBtn">Send</button>
+      </form>
+    </section>
+
+    <aside class="col right">
+      <div class="insp-head">
+        <h2>Inspector</h2>
+        <span class="spacer"></span>
+        <span class="sub" id="inspSummary"></span>
+      </div>
+      <div class="insp-body" id="inspBody">
+        <div class="empty">Send a message to see what the gateway did with it.</div>
+      </div>
+    </aside>
+  </main>
+
+</div>
+<script src="/static/inspector.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

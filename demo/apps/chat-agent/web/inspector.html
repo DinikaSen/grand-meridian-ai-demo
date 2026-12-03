@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gateway inspector</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="shell">
+  <header class="top">
+    <div class="brand">
+      <h1>Gateway inspector</h1>
+      <span class="sub">what the gateway did with each turn</span>
+    </div>
+    <span class="spacer"></span>
+    <label class="sub" for="sess">session</label>
+    <input id="sess" class="chip" style="font-family:ui-monospace,Menlo,monospace;min-width:160px"
+           placeholder="session id">
+    <button class="ghost" id="followBtn">Follow</button>
+  </header>
+
+  <main class="cols solo">
+    <section class="col">
+      <div class="insp-body" id="inspBody">
+        <div class="empty">
+          Paste a session id to follow a conversation, or open the chat page —
+          the same inspector runs beside it.
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="/static/inspector.js"></script>
+<script>
+/* Standalone inspector. Polls one session so it can be projected on a second
+   screen while someone drives the chat on the first. */
+const $ = (id) => document.getElementById(id);
+let timer = null;
+
+async function tick() {
+  const id = $("sess").value.trim();
+  if (!id) return;
+  try {
+    const { traces } = await (await fetch(`/traces?session_id=${encodeURIComponent(id)}`)).json();
+    Inspector.renderTraces($("inspBody"), traces);
+  } catch {
+    /* keep the last good render rather than blanking the screen mid-demo */
+  }
+}
+
+$("followBtn").addEventListener("click", () => {
+  const id = $("sess").value.trim();
+  if (timer) { clearInterval(timer); timer = null; }
+  if (!id) return;
+  const url = new URL(location.href);
+  url.searchParams.set("session_id", id);
+  history.replaceState(null, "", url);
+  tick();
+  timer = setInterval(tick, 2000);
+  $("followBtn").textContent = "Following";
+});
+
+const preset = new URLSearchParams(location.search).get("session_id");
+if (preset) { $("sess").value = preset; $("followBtn").click(); }
+</script>
+</body>
+</html>
