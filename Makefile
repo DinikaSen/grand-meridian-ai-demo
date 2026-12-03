@@ -2,7 +2,7 @@
 # Everything here is rerunnable; nothing is destructive except `destroy`,
 # which asks you to type the deployment name first.
 
-.PHONY: help infra bootstrap certs workspace thunderid gateway register all health \
+.PHONY: help infra bootstrap certs workspace thunderid gateway register mcp all health \
         start stop status logs ssh destroy
 
 help:          ## show this help
@@ -23,6 +23,10 @@ gateway:       ## deploy the AI Gateway
 	bash scripts/deploy-gateway.sh
 register:      ## register the gateway with the control plane (single-use token)
 	bash scripts/register-gateway.sh
+
+# --- demo content ------------------------------------------------------------
+mcp:           ## build and start the four Meridian MCP servers on the VM
+	bash scripts/deploy-mcp.sh
 
 all: infra bootstrap certs workspace thunderid gateway   ## everything except register
 
