@@ -1,0 +1,19 @@
+# Instance-specific configuration. Copy env.sh.example to env.sh and fill it in.
+env.sh
+
+# Secrets and key material never belong in this repository.
+.env
+api-platform.env
+*.pem
+*.key
+*.crt
+!ai-workspace/*.example
+!gateway/*.example
+
+# Distribution packs are downloaded, not committed (hundreds of MB).
+packs/
+*.zip
+
+.DS_Store
+*.log
+*.tmp

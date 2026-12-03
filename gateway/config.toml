@@ -1,0 +1,171 @@
+# =============================================================================
+# AI GATEWAY CONFIGURATION — STS 2026.10.0
+# =============================================================================
+# Copied to $GW_DIR/configs/config.toml by scripts/deploy-gateway.sh.
+# Base: the pack's configs/config.toml. Changes marked # CHANGED or # ADDED.
+#
+# Key names should be checked against the pack's configs/config-template.toml
+# and against the policy definitions inside the gateway-controller image
+# (/app/default-policies/*.yaml) for the version you are running. Unknown keys
+# are ignored silently — a typo here does not fail startup, it just quietly
+# does nothing.
+
+# ---------------------------------------------------------------------------
+# NOT CONFIGURED — decided 2026-12-03. Kept as documentation, not as settings
+# that currently do anything.
+#
+# These root-level keys exist only for semantic-cache and semantic-prompt-guard,
+# which read ${config.embedding_provider_*} and call the embeddings API directly.
+# Neither policy is used in this demo, so no key is set.
+#
+# This is SEPARATE from the OpenAI credential on the LLM provider in AI
+# Workspace. That one authenticates LLM proxies for chat completions and is
+# managed by the control plane; these policies never see it.
+#
+# TO ENABLE: put the key in Secrets Manager as <prefix>/openai-api-key and
+# redeploy. Attaching either policy while the key is empty makes EVERY request
+# on that proxy fail with 500, and nothing in the gateway log names the key as
+# the cause — so set it first, or leave both policies alone.
+# ---------------------------------------------------------------------------
+embedding_provider = "OPENAI"
+embedding_provider_endpoint = "https://api.openai.com/v1/embeddings"
+embedding_provider_model = "text-embedding-3-small"
+embedding_provider_api_key = '{{ env "APIP_GW_EMBEDDING_PROVIDER_API_KEY" "" }}'
+
+
+[analytics]
+# CHANGED: driven from api-platform.env rather than hardcoded true.
+#
+# The gateway validates this at startup and REFUSES TO START if the moesif
+# publisher is enabled with no application_id — the policy engine exits before
+# creating its socket and gateway-runtime crash-loops. So analytics stay off
+# until a collector id is actually configured, and deploy-gateway.sh flips this
+# to true when it finds one.
+enabled = '{{ env "APIP_GW_ANALYTICS_ENABLED" "false" }}' 
+# Moesif only. The otel publisher is available and deliberately not enabled:
+# traces go to the collector through [tracing], and having two analytics
+# publishers doubles the per-request cost for one set of dashboards.
+enabled_publishers = ["moesif"]
+
+[analytics.publishers.moesif]
+# CHANGED: default emptied; the real value comes from api-platform.env
+# (Secrets Manager: moesif-application-id).
+application_id = '{{ env "APIP_GW_ANALYTICS_PUBLISHERS_MOESIF_APPLICATION_ID" "" }}'
+
+# ADDED: publish request headers so the analytics-header-filter policy can
+# forward chosen ones (for example claims copied into headers by jwt-auth
+# claimMappings) to Moesif.
+# Moesif receives headers unmasked, so every proxy that needs them must use
+# analytics-header-filter in "allow" mode with an explicit list. Without that
+# policy on the proxy, no headers are published regardless of this setting.
+[collector]
+request_headers = true
+
+
+[router]
+gateway_host = "*"
+
+[router.access_logs]
+enabled = true
+
+# Listener TLS: [router.downstream_tls] defaults to
+# ./listener-certs/default-listener.{crt,key}, which scripts/deploy-certs.sh
+# fills with the Let's Encrypt pair for the gateway hostname.
+
+
+[controller.server]
+# CHANGED from the shipped placeholder "platform-gateway-id".
+gateway_id = '{{ env "APIP_GW_CONTROLLER_SERVER_GATEWAY_ID" "ai-gateway" }}'
+
+[controller.storage]
+type = '{{ env "APIP_GW_CONTROLLER_STORAGE_TYPE" "sqlite" }}'
+
+[controller.storage.sqlite]
+path = '{{ env "APIP_GW_CONTROLLER_STORAGE_SQLITE_PATH" "./data/gateway.db" }}'
+
+[policy_engine.logging]
+level = "info"
+
+[controller.logging]
+level = '{{ env "APIP_GW_CONTROLLER_LOGGING_LEVEL" "info" }}'
+
+[controller.controlplane]
+# Bare host:port, no scheme. Reached over the Docker bridge through the
+# extra_hosts entry in docker-compose.override.yaml, so it resolves to the
+# host and the certificate still verifies.
+host = '{{ env "APIP_GW_CONTROLLER_CONTROLPLANE_HOST" "" }}'
+# Single use. Issued by the AI Workspace when the gateway is created there, and
+# burned on the first registration attempt whether or not it succeeds.
+token = '{{ env "APIP_GW_CONTROLLER_CONTROLPLANE_TOKEN" "" }}'
+# CHANGED: the pack ships "true". This channel carries the registration token
+# and every subsequent deployment, and the control plane has a publicly trusted
+# certificate, so there is no reason not to verify it.
+insecure_skip_verify = '{{ env "APIP_GW_CONTROLLER_CONTROLPLANE_INSECURE_SKIP_VERIFY" "false" }}'
+# CHANGED: was "default". Must match the gateway name created in the Workspace.
+gateway_name = '{{ env "APIP_GW_CONTROLLER_CONTROLPLANE_GATEWAY_NAME" "ai-gateway" }}'
+apim_oauth2_client_id = '{{ env "APIP_GW_CONTROLLER_CONTROLPLANE_APIM_OAUTH2_CLIENT_ID" "" }}'
+apim_oauth2_client_secret = '{{ env "APIP_GW_CONTROLLER_CONTROLPLANE_APIM_OAUTH2_CLIENT_SECRET" "" }}'
+
+[controller.policies]
+definitions_path = '{{ env "APIP_GW_CONTROLLER_POLICIES_DEFINITIONS_PATH" "./default-policies" }}'
+
+[controller.auth.basic]
+enabled = true
+
+[[controller.auth.basic.users]]
+username        = '{{ env "APIP_GW_CONTROLLER_AUTH_BASIC_ADMIN_USERNAME" "" }}'
+password        = '{{ env "APIP_GW_CONTROLLER_AUTH_BASIC_ADMIN_PASSWORD_HASH" "" }}'
+password_hashed = true
+roles           = ["admin"]
+
+
+# =============================================================================
+# POLICY CONFIGURATIONS (ADDED)
+# =============================================================================
+
+# The pricing file the template points at; the pack's compose mounts it into
+# gateway-runtime. Drives the cost figures that reach analytics.
+[policy_configurations.llm_cost_v1]
+pricing_file = "/etc/policy-engine/llm-pricing/model_prices.json"
+
+
+# ---------------------------------------------------------------------------
+# Key manager — the identity provider whose tokens the gateway accepts.
+#
+# In 2026.10.0 BOTH jwt-auth v1.5.0 and mcp-auth v1.5.0 read their key manager
+# list from jwtauth_v1, so this one entry serves both. (On the older 1.2.0 line
+# mcp-auth needed its own duplicate copy under mcpauth_v1.) Verify this for any
+# version you move to by grepping /app/default-policies in the controller image
+# for the keyManagers defaultValue.
+#
+# Issuer and JWKS come from api-platform.env so no identity provider hostname
+# is committed to this repository.
+# ---------------------------------------------------------------------------
+[policy_configurations.jwtauth_v1]
+headername = "Authorization"
+validateissuer = true
+
+[[policy_configurations.jwtauth_v1.keymanagers]]
+name   = "WSO2_IS"
+issuer = '{{ env "APIP_GW_IDP_ISSUER" "" }}'
+# The claim carrying the calling application's client id, so subscription
+# checks can find the application. Adjust per identity provider.
+applicationIdClaim = "azp"
+
+[policy_configurations.jwtauth_v1.keymanagers.jwks.remote]
+uri = '{{ env "APIP_GW_IDP_JWKS_URI" "" }}'
+skipTlsVerify = false
+
+
+# ---------------------------------------------------------------------------
+# mcp-auth: the externally reachable gateway URL, published in the protected
+# resource metadata served at <context>/.well-known/oauth-protected-resource.
+#
+# NOTE a breaking change between versions: v1.5.0 (this release) takes
+# `gatewayurl`, a FULL URL INCLUDING the port. The older v1.2.x took
+# `gatewayhost`, a bare host, and appended the listener port itself — passing a
+# host:port there produced a doubled ":8443:8443". If you port this config
+# backwards, change the key and drop the port.
+# ---------------------------------------------------------------------------
+[policy_configurations.mcpauth_v1]
+gatewayurl = '{{ env "APIP_GW_MCP_GATEWAY_URL" "" }}'

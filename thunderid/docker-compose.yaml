@@ -1,0 +1,70 @@
+# ThunderID — the identity provider whose tokens the AI Gateway accepts.
+#
+# Shape taken from the project's own install/quick-start/docker-compose.yml at
+# v1.1.1, with four changes for a real deployment:
+#   - image pinned by digest (quick-start uses :latest)
+#   - deployment.yaml and the two frontend config.js files mounted, which is
+#     what makes it serve a real hostname instead of localhost
+#   - restart: unless-stopped, so it survives a host stop/start
+#   - a note on why 8090 is published publicly, unlike the Platform API
+#
+# Three services. Two are one-shot and exit; only `thunderid` keeps running.
+
+services:
+
+  # Copies the initial database out of the image into the shared volume.
+  thunderid-db-init:
+    image: ${IMG_THUNDERID:?not set - written into .env by deploy-thunderid.sh}
+    command: sh -c "cp -r /opt/thunderid/database/* /data/"
+    volumes:
+      - thunderid-db:/data
+    restart: "no"
+
+  # Bootstraps the admin user and sample resources, and generates this
+  # deployment's TLS, JWT-signing and encryption key material into
+  # thunderid-certs.
+  #
+  # Runs ONLY when the volumes are empty. `docker compose down -v` deletes that
+  # key material; setup does then re-run here because db-init repopulates the
+  # database first, but every previously issued token and everything encrypted
+  # with the old keys becomes unreadable. Treat -v as a rebuild, not a restart.
+  #
+  # deployment.yaml is mounted here as well as in the server, because setup
+  # starts a temporary server of its own to bootstrap resources.
+  thunderid-setup:
+    image: ${IMG_THUNDERID:?not set}
+    command: ./setup.sh --admin-password ${THUNDERID_ADMIN_PASSWORD:?not set}
+    volumes:
+      - thunderid-db:/opt/thunderid/database
+      - thunderid-certs:/opt/thunderid/config/certs
+      - thunderid-secrets:/opt/thunderid/config/secrets
+      - ./deployment.yaml:/opt/thunderid/deployment.yaml:ro
+    depends_on:
+      thunderid-db-init:
+        condition: service_completed_successfully
+    restart: "no"
+
+  thunderid:
+    image: ${IMG_THUNDERID:?not set}
+    restart: unless-stopped
+    depends_on:
+      thunderid-setup:
+        condition: service_completed_successfully
+    # Published publicly, unlike the Platform API. It has to be: the admin
+    # console is browsed from outside, and MCP clients fetch the discovery
+    # document and reach the authorization endpoint directly. The security
+    # group opening 8090 is therefore the access control, not a second one.
+    ports:
+      - "8090:8090"
+    volumes:
+      - thunderid-db:/opt/thunderid/database
+      - thunderid-certs:/opt/thunderid/config/certs:ro
+      - thunderid-secrets:/opt/thunderid/config/secrets:ro
+      - ./deployment.yaml:/opt/thunderid/deployment.yaml:ro
+      - ./console-config.js:/opt/thunderid/apps/console/config.js:ro
+      - ./gate-config.js:/opt/thunderid/apps/gate/config.js:ro
+
+volumes:
+  thunderid-db:
+  thunderid-certs:
+  thunderid-secrets:

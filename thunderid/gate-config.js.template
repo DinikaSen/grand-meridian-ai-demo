@@ -1,0 +1,11 @@
+// ThunderID Gate (login app) frontend configuration.
+// Mounted over /opt/thunderid/apps/gate/config.js.
+// __HOST_IDP__ is substituted by scripts/_thunderid-remote.sh.
+window.__THUNDERID_RUNTIME_CONFIG__ = {
+  client: {
+    base: '/gate',
+  },
+  server: {
+    public_url: 'https://__HOST_IDP__:8090',
+  },
+};

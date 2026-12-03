@@ -1,0 +1,39 @@
+# AI Gateway overrides. Copied to $GW_DIR/docker-compose.override.yaml by
+# scripts/deploy-gateway.sh; the pack's docker-compose.yaml is never edited.
+#
+# Image references come from versions.env via the pack's .env, written by
+# scripts/_gateway-remote.sh. To run a custom image built with gateway-builder
+# (extra policies), override IMG_GW_CONTROLLER / IMG_GW_RUNTIME in that .env
+# and set pull_policy: never, since a locally built image is in no registry.
+
+services:
+
+  gateway-controller:
+    image: ${IMG_GW_CONTROLLER:?not set - written into .env by deploy-gateway.sh}
+    # The pack ships no restart policy, so after a host stop/start — which is
+    # routine if the box runs on an office-hours schedule — the gateway stays
+    # down until someone notices.
+    restart: unless-stopped
+    # The controller dials the Platform API at the public hostname so the
+    # certificate verifies (insecure_skip_verify = false). host-gateway keeps
+    # the hop on the box and 9243 stays closed to the internet.
+    # An extra_hosts list here REPLACES the one in the shipped compose file,
+    # so host.docker.internal has to be repeated or it is lost.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "${HOST_WS:?not set}:host-gateway"
+    # The pack ships quickstart limits (60 MB / 0.025 CPU) that are too small
+    # for sustained demo traffic.
+    mem_limit: 1g
+    mem_reservation: 512m
+    cpus: 1.0
+
+  gateway-runtime:
+    image: ${IMG_GW_RUNTIME:?not set - written into .env by deploy-gateway.sh}
+    restart: unless-stopped
+    # Envoy plus the policy engine. This carries every request and buffers
+    # whole bodies for guardrail policies, so it needs real memory.
+    # Shipped: 180 MB / 0.175 CPU.
+    mem_limit: 2g
+    mem_reservation: 2g
+    cpus: 2.0

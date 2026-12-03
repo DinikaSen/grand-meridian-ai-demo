@@ -1,0 +1,216 @@
+# =============================================================================
+# UNIFIED API PLATFORM CONFIGURATION — AI Workspace stack
+# =============================================================================
+# Copied to $WS_DIR/configs/config.toml by scripts/deploy-workspace.sh.
+#
+# One file, three components. Each service reads ONLY its own root table and
+# ignores the others: [ai_workspace], [platform_api], [api_portal].
+#
+# Changes from the file shipped in the pack are marked # CHANGED or # ADDED.
+# Unknown keys are ignored silently, so a typo here does not fail startup —
+# always check the effective behaviour, not just that the container came up.
+
+
+# #############################################################################
+# #  AI WORKSPACE
+# #############################################################################
+
+[ai_workspace]
+
+default_org_region = "us"
+domain = '{{ env "APIP_AIW_DOMAIN" "localhost:9643" }}'
+
+[ai_workspace.server.https]
+
+port      = '{{ env "APIP_AIW_SERVER_HTTPS_PORT" "9643" }}'
+cert_file = "/etc/ai-workspace/tls/cert.pem"
+key_file  = "/etc/ai-workspace/tls/key.pem"
+
+
+[ai_workspace.logging]
+
+level = '{{ env "APIP_AIW_LOGGING_LEVEL" "info" }}'
+
+
+[ai_workspace.control_plane]
+
+# Set from api-platform.env to the PUBLIC hostname on :9243 — not the compose
+# name "platform-api", because the Let's Encrypt certificate cannot cover a
+# private name. The extra_hosts entry in docker-compose.override.yaml keeps the
+# connection on the box, so nothing leaves the host and 9243 stays closed.
+url = '{{ env "APIP_AIW_CONTROL_PLANE_URL" "https://platform-api:9243" }}'
+tls_skip_verify = '{{ env "APIP_AIW_CONTROL_PLANE_TLS_SKIP_VERIFY" "false" }}'
+# CHANGED: ca_file removed. It pointed at the pack's self-signed cert.pem;
+# Let's Encrypt chains to a root already in the container's trust store.
+
+
+[ai_workspace.gateway]
+
+# Display-only. The AI Workspace never connects to this — it substitutes the
+# value into the gateway setup commands shown in the Get Started panel. A wrong
+# value leaves the Workspace working and silently breaks every gateway built
+# from those instructions.
+controlplane_host = '{{ env "APIP_AIW_GATEWAY_CONTROLPLANE_HOST" "host.docker.internal:9243" }}'
+
+# ---------------------------------------------------------------------------
+# CHANGED, and the single most important line in this file.
+#
+# This is what lets a date-versioned STS gateway register against a 1.x
+# workspace. STS 2026.10 is listed first, so it is the default in the
+# create-gateway selector; LTS 1.2 is kept as the second choice.
+#
+# distVersion must match the distribution zip name exactly
+# (wso2apip-ai-gateway-stsrelease-2026.10.0.zip), because it is substituted
+# into the download command the panel displays.
+#
+# Format per configs/config-template.toml in the pack.
+# ---------------------------------------------------------------------------
+platform_gateway_versions = "[{\"version\":\"2026.10\",\"latestVersion\":\"v2026.10.0\",\"distVersion\":\"stsrelease-2026.10.0\",\"channel\":\"STS\"},{\"version\":\"1.2\",\"latestVersion\":\"v1.2.0\",\"channel\":\"LTS\"}]"
+
+
+[ai_workspace.auth]
+
+# File-based (username/password). Enough for a demo; an OIDC provider would be
+# the first thing to change for anything longer-lived.
+mode = '{{ env "APIP_AIW_AUTH_MODE" "basic" }}'
+
+
+# #############################################################################
+# #  PLATFORM API
+# #############################################################################
+
+[platform_api]
+
+[platform_api.logging]
+level = '{{ env "APIP_CP_LOGGING_LEVEL" "info" }}'
+
+[platform_api.security]
+encryption_key = '{{ file "/etc/platform-api/keys/encryption.key" }}'
+
+[platform_api.database]
+driver = "sqlite3"
+path   = "./data/api_platform.db"
+
+[platform_api.auth]
+mode = "file"
+
+[platform_api.auth.authorization]
+enabled = true
+mode    = "scope"
+role_to_scope_mapping = "/etc/platform-api/role-to-scope-mapping.yaml"
+
+[platform_api.auth.jwt]
+issuer            = "platform-api"
+public_key_file   = "/etc/platform-api/keys/jwt_public.pem"
+private_key_file  = "/etc/platform-api/keys/jwt_private.pem"
+
+# The Platform API's own file-auth organization. Its `id` is what lands in the
+# org_handle claim of every token the Portal verifies, so it MUST equal
+# [api_portal.organization] handle below. CHANGED from the shipped "default":
+# the handle is the slug in every Portal URL and is seen in every demo.
+#
+# Both values are seeded into one row on first boot and cannot be changed
+# afterwards through the API — see the note above [api_portal.organization].
+[platform_api.auth.file.organization]
+id           = "meridian"
+display_name = "Meridian"
+region       = "us"
+
+[[platform_api.auth.file.users]]
+username      = '{{ env "APIP_CP_ADMIN_USERNAME" }}'
+password_hash = '{{ env "APIP_CP_ADMIN_PASSWORD_HASH" }}'
+roles         = ["ap_admin"]
+
+# ADDED: the shipped file omits this table entirely. The Platform API requires
+# cert_file and key_file on its HTTPS listener — there is no self-signed
+# fallback, so a missing certificate stops the listener at startup with an
+# error that does not obviously point here.
+[platform_api.server.https]
+enabled   = true
+port      = 9243
+cert_file = "/app/data/certs/cert.pem"
+key_file  = "/app/data/certs/key.pem"
+
+# Left empty deliberately. The BFF proxies all browser traffic same-origin, so
+# no cross-origin access is needed. A wildcard here is rejected at startup.
+[platform_api.server.cors]
+allowed_origins = ""
+
+
+# #############################################################################
+# #  API PORTAL   (ADDED — the shipped config.toml has no [api_portal] tables)
+# #############################################################################
+# Enabled by including "api-portal" in COMPOSE_PROFILES. Shares the one
+# Platform API above; reads only its own [api_portal.*] tables.
+
+[api_portal.server]
+base_url = '{{ env "APIP_AP_SERVER_BASE_URL" "https://localhost:9543" }}'
+port = 9543
+
+# NOTE: config-template.toml ships this block as enabled = false with paths
+# under ./resources/security/ that do not exist in this stack, while the
+# compose file mounts certificates at /etc/api-portal/tls. Copying the template
+# verbatim stops the Portal from starting. There is no {{ env }} token for
+# these keys, so they are literals.
+[api_portal.server.https]
+enabled   = true
+cert_file = "/etc/api-portal/tls/cert.pem"
+key_file  = "/etc/api-portal/tls/key.pem"
+
+[api_portal.logging]
+level        = '{{ env "APIP_AP_LOGGING_LEVEL" "info" }}'
+format       = "text"
+console_only = true
+
+[api_portal.database]
+driver = '{{ env "APIP_AP_DATABASE_DRIVER" "sqlite" }}'
+path   = '{{ env "APIP_AP_DATABASE_PATH" "./data/api-portal.db" }}'
+
+[api_portal.security]
+encryption_key = '{{ file "/etc/api-portal/keys/encryption.key" }}'
+session_secret = '{{ file "/etc/api-portal/keys/session-secret" }}'
+
+[api_portal.auth]
+mode = "local"
+
+[api_portal.auth.local]
+# Public hostname, same reasoning as [ai_workspace.control_plane] url above.
+platform_api_url = '{{ env "APIP_AP_AUTH_LOCAL_PLATFORM_API_URL" "https://platform-api:9243" }}'
+public_key_path  = '{{ env "APIP_AP_AUTH_LOCAL_PUBLIC_KEY_PATH" "/etc/api-portal/keys/jwt_public.pem" }}'
+tls_skip_verify  = '{{ env "APIP_AP_AUTH_LOCAL_TLS_SKIP_VERIFY" "true" }}'
+
+[api_portal.auth.authorization]
+enabled = true
+mode    = "role"
+# In-image path. The pack's docker-compose.yaml mounts role-to-scope-mapping.yaml
+# into ai-workspace and platform-api but NOT into api-portal, so an
+# /etc/api-portal/... path would not resolve. The Portal image ships its own
+# copy at this path.
+role_to_scope_mapping = "./resources/role-to-scope-mapping.yaml"
+page_role_validation  = true
+
+# ap_* here matches what the Platform API mints for local auth.
+[api_portal.auth.authorization.portal_roles]
+admin      = "ap_admin"
+subscriber = "ap_subscriber"
+
+# ---------------------------------------------------------------------------
+# IMMUTABLE AFTER FIRST START.
+#
+# The handle is written into the organization's IDP reference ID when the row
+# is seeded on first boot, and the Management API refuses to change it
+# afterwards. Changing it means discarding the api-portal-data volume so the
+# organization re-seeds — which also discards everything else in the Portal.
+#
+# It is the slug in every Portal URL:
+#   https://<host>:9543/api-portal/meridian/views/default
+#
+# It is also matched against the authenticated user's organization. A mismatch
+# with [platform_api.auth.file.organization] id above is reported to the
+# browser as "Invalid username or password", so look for organization_mismatch
+# in the api-portal log rather than chasing a credential problem that does not
+# exist.
+# ---------------------------------------------------------------------------
+[api_portal.organization]
+handle       = "meridian"
+display_name = "Meridian"

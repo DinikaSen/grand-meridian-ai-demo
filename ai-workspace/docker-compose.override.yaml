@@ -1,0 +1,49 @@
+# AI Workspace overrides. Copied to $WS_DIR/docker-compose.override.yaml by
+# scripts/deploy-workspace.sh; the pack's own docker-compose.yaml is never edited.
+#
+# Image references are variables, not literals. scripts/_workspace-remote.sh
+# writes them into the pack's .env from versions.env, so versions.env is the
+# only place a digest appears. The ":?" form fails the compose command outright
+# if a variable is missing, rather than substituting an empty image name and
+# producing an error about a malformed reference.
+
+services:
+
+  platform-api:
+    image: ${IMG_PLATFORM_API:?not set - written into .env by deploy-workspace.sh}
+    # The shipped healthcheck runs curl, but the registry image contains no
+    # curl, wget or nc (only sh and bash). It therefore never reports healthy,
+    # and ai-workspace and api-portal wait for it forever. A bash TCP connect
+    # to the HTTPS listener instead: this proves the port is accepting
+    # connections, not that /health returns a good body.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9243"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  # The BFF calls the Platform API at the PUBLIC hostname, because the Let's
+  # Encrypt certificate cannot cover the compose service name "platform-api".
+  # host-gateway keeps that hop on the box, so TLS verifies properly and port
+  # 9243 stays closed in the security group.
+  ai-workspace:
+    image: ${IMG_AI_WORKSPACE:?not set - written into .env by deploy-workspace.sh}
+    extra_hosts:
+      - "${HOST_WS:?not set}:host-gateway"
+    restart: unless-stopped
+
+  api-portal:
+    image: ${IMG_API_PORTAL:?not set - written into .env by deploy-workspace.sh}
+    # Serves on HOST_PORTAL, but calls the Platform API on HOST_WS:9243 — so it
+    # is HOST_WS that needs the bridge entry, not its own name.
+    extra_hosts:
+      - "${HOST_WS:?not set}:host-gateway"
+    restart: unless-stopped
+    # Same missing-curl problem as platform-api; wget is present in this image.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --no-check-certificate -O /dev/null https://localhost:9543/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
