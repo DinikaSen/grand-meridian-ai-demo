@@ -201,11 +201,17 @@ async def diag() -> dict[str, Any]:
     """
     out: dict[str, Any] = {"token": None, "mcp": {}, "llm": {}}
 
-    try:
-        await tokens.get(scope=config.OAUTH_SCOPE, resource=config.OAUTH_RESOURCE)
-        out["token"] = "ok"
-    except TokenError as exc:
-        out["token"] = f"FAILED: {exc}"
+    if not config.oauth_configured():
+        # Not a failure. Until `mcp-auth` is attached the proxies accept
+        # anonymous calls, and reporting that as FAILED sends whoever is
+        # checking off hunting a problem that does not exist.
+        out["token"] = "not configured (MCP proxies are anonymous)"
+    else:
+        try:
+            await tokens.get(scope=config.OAUTH_SCOPE, resource=config.OAUTH_RESOURCE)
+            out["token"] = "ok"
+        except TokenError as exc:
+            out["token"] = f"FAILED: {exc}"
 
     for label, url in config.mcp_servers().items():
         try:

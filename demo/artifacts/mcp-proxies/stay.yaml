@@ -12,7 +12,7 @@ description: >-
   a suite upgrade, and set room preferences. Front desk staff additionally get
   tools to look up any guest's booking, assign rooms and approve upgrades.
   Requires an end-user token; every response is scoped to the caller.
-context: /meridian-stay
+context: /default/meridian-stay
 mcpSpecVersion: "2025-06-18"
 upstream:
   main:

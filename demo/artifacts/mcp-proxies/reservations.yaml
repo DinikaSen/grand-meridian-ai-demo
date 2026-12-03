@@ -12,7 +12,7 @@ description: >-
   Flexible, Advance Purchase and Member rate plans. Searching is open to
   anyone. Creating a booking commits inventory in a guest's name and requires
   a signed-in user.
-context: /meridian-reservations
+context: /default/meridian-reservations
 mcpSpecVersion: "2025-06-18"
 upstream:
   main:

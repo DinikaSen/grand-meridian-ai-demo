@@ -11,7 +11,7 @@ description: >-
   desk's own local recommendations. Covers all five properties: London,
   New York, Singapore, Dubai and Colombo. No sign-in required; nothing this
   server returns depends on who is asking.
-context: /meridian-concierge
+context: /default/meridian-concierge
 mcpSpecVersion: "2025-06-18"
 upstream:
   main:

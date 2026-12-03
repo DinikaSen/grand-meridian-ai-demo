@@ -106,6 +106,15 @@ HTTP_TIMEOUT = float(os.getenv("HTTP_TIMEOUT", "60"))
 MAX_TRACES = int(os.getenv("MAX_TRACES", "25"))
 
 
+def oauth_configured() -> bool:
+    """Is there an OAuth client for the MCP hop?
+
+    Optional on purpose. A proxy without `mcp-auth` attached accepts anonymous
+    calls, and the app must work before and after that policy is added.
+    """
+    return bool(OAUTH_TOKEN_URL and OAUTH_CLIENT_ID and OAUTH_CLIENT_SECRET)
+
+
 def mcp_servers() -> dict[str, str]:
     """The MCP proxies that are configured, by label."""
     out = {}
@@ -140,13 +149,13 @@ def missing() -> list[str]:
         gaps.append("LLM_BASE_URL_GUARDED or LLM_BASE_URL_UNGUARDED")
     if not LLM_API_KEY:
         gaps.append("LLM_API_KEY")
-    if mcp_servers():
-        # MCP is optional — the agent still chats without tools — but half a
-        # configuration is a mistake rather than a choice.
-        if not OAUTH_TOKEN_URL:
-            gaps.append("OAUTH_TOKEN_URL")
-        if not OAUTH_CLIENT_ID:
-            gaps.append("OAUTH_CLIENT_ID")
-        if not OAUTH_CLIENT_SECRET:
-            gaps.append("OAUTH_CLIENT_SECRET")
+    # OAuth is only required once some of it is set: a half-filled client is a
+    # mistake, an empty one means the proxies are still anonymous.
+    partial = [n for n, v in (
+        ("OAUTH_TOKEN_URL", OAUTH_TOKEN_URL),
+        ("OAUTH_CLIENT_ID", OAUTH_CLIENT_ID),
+        ("OAUTH_CLIENT_SECRET", OAUTH_CLIENT_SECRET),
+    ) if not v]
+    if partial and len(partial) < 3:
+        gaps.extend(partial)
     return gaps

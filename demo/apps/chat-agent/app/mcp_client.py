@@ -44,12 +44,19 @@ _server_errors: dict[str, str] = {}
 @contextlib.asynccontextmanager
 async def session(url: str, force_refresh: bool = False) -> AsyncIterator[ClientSession]:
     """Open an initialised MCP session against one gateway proxy."""
-    token = await tokens.get(
-        scope=config.OAUTH_SCOPE,
-        resource=config.OAUTH_RESOURCE,
-        force_refresh=force_refresh,
-    )
-    headers = {"Authorization": f"Bearer {token}"}
+    # The bearer token is only sent when an OAuth client is configured.
+    # Before `mcp-auth` is attached to a proxy the gateway accepts anonymous
+    # calls, and this app has to work either way: the alternative is that
+    # attaching the policy later becomes a change to the sample app, which
+    # would make the demo's own story harder to tell.
+    headers: dict[str, str] = {}
+    if config.oauth_configured():
+        token = await tokens.get(
+            scope=config.OAUTH_SCOPE,
+            resource=config.OAUTH_RESOURCE,
+            force_refresh=force_refresh,
+        )
+        headers["Authorization"] = f"Bearer {token}"
 
     # Built directly rather than with the SDK's create_mcp_http_client, which
     # exposes no `verify` argument. TLS_VERIFY=false is needed only to test
@@ -100,7 +107,7 @@ async def _with_retry(url: str, fn):
             async with session(url, force_refresh=bool(attempt)) as s:
                 return await fn(s)
         except Exception as exc:
-            if attempt == 0 and _is_auth_error(exc):
+            if attempt == 0 and config.oauth_configured() and _is_auth_error(exc):
                 log.warning("MCP call rejected, retrying with a fresh token")
                 tokens.invalidate(config.OAUTH_SCOPE, config.OAUTH_RESOURCE)
                 continue

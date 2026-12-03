@@ -63,17 +63,46 @@ certificate for its real hostname while you address it as `localhost`. The
 transport is an SSH tunnel, already authenticated and encrypted. Pass
 `--verify-tls` if you are reaching the API some other way.
 
+## What a real artifact looks like
+
+Read back out of the gateway controller's own database on 2026-12-03, after
+the first proxies were created through the Workspace UI. Worth recording,
+because guessing any of it produces an artifact that applies cleanly and
+behaves wrongly.
+
+**`context` carries the project prefix.** The served path is
+`/default/meridian-concierge/mcp`, and `context` is `/default/meridian-concierge`
+— not `/meridian-concierge` with the gateway prepending anything. `default`
+is the *project* handle; the organization (`meridian`) does not appear in the
+path at all.
+
+**Policy names are the build manifest's names, verbatim.** An api-key-auth
+policy is stored as:
+
+```json
+{"name": "api-key-auth", "params": {"in": "header", "key": "X-API-Key"}, "version": ""}
+```
+
+So `mcp-authz`, `pii-masking-regex`, `regex-guardrail` and `prompt-decorator`
+are spelled exactly as the manifest spells them. `params` is a flat object.
+The Platform API calls the field `policies`; the gateway stores it as
+`globalPolicies`.
+
+To read it again after a change:
+
+```bash
+scripts/ssh.sh 'docker cp meridian-gateway-gateway-controller-1:/app/data /tmp/gwdata'
+# then pull /tmp/gwdata (gateway.db plus its -wal and -shm) and query it
+```
+
+The `-wal` file matters — recent writes live there, and copying `gateway.db`
+alone gives you a stale picture with no error to tell you so.
+
 ## Not yet here
 
-**Policies.** The four proxies are defined without any. The policy names and
-parameter shapes in the Platform API have not been confirmed against a live
-artifact yet — the schema says a policy is `{name, version, params}` with
-`version` a major-only string like `v1`, but whether `name` is the manifest's
-`mcp-authz` or some other spelling is a guess, and a guess here produces a
-proxy that applies cleanly and behaves wrongly.
-
-They go in once one has been created through the Workspace UI and read back
-through the API. That is the only way to be sure, and it is cheap.
+**Policy parameters.** The names are settled; the `params` each guardrail
+takes is not. Those go in once one of each has been attached in the UI and
+read back the same way.
 
 The policies each proxy is meant to carry:
 
