@@ -17,3 +17,8 @@ packs/
 .DS_Store
 *.log
 *.tmp
+
+# Python build artifacts.
+__pycache__/
+*.pyc
+.venv/
