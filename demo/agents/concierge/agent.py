@@ -63,7 +63,12 @@ ACCESS_DENIED_FALLBACK = (
 # In-memory session store. Single-process scope. Multi-replica deploys would
 # need Redis or whatever Agent Manager exposes for shared state.
 SESSIONS: dict[str, list[BaseMessage]] = {}
-SESSION_LOCKS: dict[str, threading.Lock] = defaultdict(threading.Lock)
+# asyncio locks, not threading ones. The handler awaits the model and the tools
+# while holding a session's lock; a thread lock taken again from the same event
+# loop (a second message for a session whose first is still in flight, which
+# happens whenever a caller times out and retries) would block the loop itself
+# and hang every request to the agent until the pod restarts.
+SESSION_LOCKS: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 _agent = None
 _agent_lock = asyncio.Lock()
@@ -421,7 +426,7 @@ async def chat(req: ChatRequest) -> ChatResponse:
 
     sid = req.session_id or "_anonymous_"
 
-    with SESSION_LOCKS[sid]:
+    async with SESSION_LOCKS[sid]:
         history = SESSIONS.get(sid, [])
 
         # A multi-agent frontend (e.g. one agent for availability, another for
