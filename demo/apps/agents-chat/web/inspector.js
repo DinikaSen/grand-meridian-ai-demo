@@ -33,6 +33,32 @@ function colour(value) {
     });
 }
 
+/* A body, shown whole but with its long lists folded: each item of a list of
+   objects (the tool definitions and the messages of an LLM request, the
+   artifacts of an A2A task) is one line that opens on click. Nothing is left
+   out; the last two messages start open because they are what changed. */
+function body(value) {
+  if (value == null || typeof value !== "object" || Array.isArray(value)) return `<pre class="nx-json">${colour(value)}</pre>`;
+  const indent = (html) => html.replace(/\n/g, "\n  ");
+  const label = (item) => {
+    const f = item.function || item;
+    const name = f.name || item.role || item.type || "";
+    const text = typeof item.content === "string" ? item.content : item.tool_calls ? "→ " + item.tool_calls.map((c) => (c.function || {}).name).join(", ") : f.description || "";
+    return `<span class="j-s">${esc(name)}</span> <span class="nx-none">${esc(truncate(String(text).replace(/\s+/g, " "), 90))}</span>`;
+  };
+  const parts = Object.entries(value).map(([k, v]) => {
+    const key = `<span class="j-k">&quot;${esc(k)}&quot;</span>: `;
+    const foldable = Array.isArray(v) && v.length > 2 && v.every((x) => x && typeof x === "object");
+    if (!foldable) return `<pre class="nx-json">  ${key}${indent(colour(v))}</pre>`;
+    const items = v.map((item, i) => {
+      const open = k === "messages" && i >= v.length - 2 ? " open" : "";
+      return `<details class="nx-fold"${open}><summary><span class="nx-none">${i}</span> ${label(item)}</summary><pre class="nx-json">${colour(item)}</pre></details>`;
+    }).join("");
+    return `<pre class="nx-json">  ${key}[ <span class="nx-none">${v.length} items — click one to open</span></pre>${items}<pre class="nx-json">  ]</pre>`;
+  });
+  return `<pre class="nx-json">{</pre>${parts.join("")}<pre class="nx-json">}</pre>`;
+}
+
 /* Numbers that crossed an A2A hop arrive as floats (200.0); show them whole. */
 const whole = (n) => (typeof n === "number" ? Math.round(n) : n);
 const dur = (ms) => (ms == null ? "" : ms >= 1000 ? (ms / 1000).toFixed(2) + " s" : whole(ms) + " ms");
@@ -98,7 +124,7 @@ function bodyTab(e, which) {
   if (!w) return `<div class="nx-note">No HTTP exchange was recorded for this call.</div>`;
   const notes = which === "request" ? (w.notes || []).map((n) => `<div class="nx-note">${esc(n)}</div>`).join("") : "";
   const title = which === "request" ? "Request body" : `Response body · ${esc(w.status)} ${esc(w.reason || "")}`;
-  return `${notes}<div class="nx-sec">${title}</div><pre class="nx-json">${colour(w[which + "_body"])}</pre>`;
+  return `${notes}<div class="nx-sec">${title}</div>${body(w[which + "_body"])}`;
 }
 
 function tokenTab(e) {

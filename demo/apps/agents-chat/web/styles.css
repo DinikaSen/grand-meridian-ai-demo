@@ -354,6 +354,13 @@ pre.code {
 .nx-kv .dot.bad { background: var(--danger); }
 pre.nx-json { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; }
 .nx-none { color: var(--muted); }
+.nx-fold { margin-left: 28px; }
+.nx-fold > summary { cursor: pointer; list-style: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nx-fold > summary::-webkit-details-marker { display: none; }
+.nx-fold > summary::before { content: "▸ "; color: var(--muted); }
+.nx-fold[open] > summary::before { content: "▾ "; }
+.nx-fold > summary:hover { background: var(--sand); }
+.nx-fold > pre { margin: 2px 0 6px 14px; padding-left: 8px; border-left: 2px solid var(--line); }
 .j-k { color: #7a4a8c; } .j-s { color: #0b6e4f; } .j-n { color: #1c5fb8; } .j-b { color: #b45309; }
 .nx-note { color: var(--muted); font: 11px Inter, sans-serif; margin-bottom: 6px; }
 .nx-note.bad { color: #8a2318; background: var(--danger-bg); padding: 4px 8px; }

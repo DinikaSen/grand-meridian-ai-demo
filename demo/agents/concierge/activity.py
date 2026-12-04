@@ -22,11 +22,11 @@ Each event is a plain dict:
     children     for an A2A call, the events the other agent reported
 
 The wire record is taken at the HTTP client, from the request that went out
-and the response that came back. Nothing in it is written for display, with
-three exceptions that are marked where they apply: credentials in headers are
-masked, an LLM request is shortened (see trim_llm_request), and long strings
-are cut. For the identity behind a call the token's claims are kept, decoded;
-the token itself never is.
+and the response that came back. Bodies are recorded whole, as sent and
+received; the page folds long parts away, it does not remove them. The one
+thing changed is credentials: header values that carry one are masked. For the
+identity behind a call the token's claims are kept, decoded; the token itself
+never is.
 
 This file is the same in every agent's directory; each is built separately.
 """
@@ -44,8 +44,10 @@ import httpx
 from langchain_core.callbacks import AsyncCallbackHandler
 
 PREVIEW_CHARS = 400
-# Longest string kept inside a recorded body; the rest is counted, not shown.
-BODY_STRING_CHARS = 1500
+# A guard against a runaway body, far above anything these calls carry: a
+# single string longer than this is cut and the cut is counted. In normal use
+# nothing is cut and bodies are recorded whole.
+BODY_STRING_CHARS = 20000
 # Headers whose value is a credential. The name is kept, the value is not.
 HANDSHAKE = {"initialize", "notifications/initialized", "tools/list"}
 SECRET_HEADERS = {"authorization", "proxy-authorization", "api-key", "x-api-key", "cookie", "set-cookie"}
@@ -243,31 +245,6 @@ def take_tool_call(name: str) -> dict[str, Any] | None:
     return found
 
 
-def trim_llm_request(wire: dict[str, Any] | None) -> dict[str, Any] | None:
-    """Shorten an LLM request for display. The whole conversation and every
-    tool definition is sent on each call; shown in full they bury the part
-    that changed. Kept: the system prompt, the last two messages, the tool
-    names. The record says so."""
-    if not wire or not isinstance(wire.get("request_body"), dict):
-        return wire
-    body = dict(wire["request_body"])
-    messages = body.get("messages")
-    changed = False
-    if isinstance(messages, list) and len(messages) > 3:
-        body["messages"] = [messages[0], f"… {len(messages) - 3} earlier messages not shown …", *messages[-2:]]
-        changed = True
-    tools = body.get("tools")
-    if isinstance(tools, list) and tools:
-        body["tools"] = [((t.get("function") or {}).get("name") or t.get("name")) if isinstance(t, dict) else t for t in tools]
-        changed = True
-    if changed:
-        wire["request_body"] = body
-        wire["notes"].append(
-            "Request body shortened for display: tool definitions are listed by name and earlier messages are left out. Everything else is as sent."
-        )
-    return wire
-
-
 class LLMTrace(AsyncCallbackHandler):
     """Records each model call an agent makes: which route it went through,
     what the model asked for, the tokens it cost, and a refusal by a guardrail
@@ -290,7 +267,7 @@ class LLMTrace(AsyncCallbackHandler):
             "target": f"LLM provider, {self.route} route",
             "at": at,
             "ms": round((time.perf_counter() - started) * 1000) if started else None,
-            "wire": trim_llm_request(take(lambda x: "/chat/completions" in x["url"])),
+            "wire": take(lambda x: "/chat/completions" in x["url"]),
         }
 
     async def on_llm_end(self, response: Any, *, run_id: UUID, **kwargs: Any) -> None:
