@@ -146,7 +146,7 @@ headername = "Authorization"
 validateissuer = true
 
 [[policy_configurations.jwtauth_v1.keymanagers]]
-name   = "WSO2_IS"
+name   = "ThunderID"
 issuer = '{{ env "APIP_GW_IDP_ISSUER" "" }}'
 # The claim carrying the calling application's client id, so subscription
 # checks can find the application. Adjust per identity provider.
