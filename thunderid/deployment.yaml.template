@@ -1,29 +1,125 @@
 # ThunderID server configuration. Mounted over /opt/thunderid/deployment.yaml.
 # __HOST_IDP__ is substituted by scripts/_thunderid-remote.sh.
 #
-# Only the keys that differ from the image's default are set here; everything
-# else (databases, crypto key ids, hashing) is left as shipped.
+# ## This file REPLACES the image's deployment.yaml. It does not merge.
+#
+# Worth stating loudly, because the previous version of this file set only the
+# handful of keys that differ from the shipped default and said so in a
+# comment — which was wrong. A bind mount replaces the file, so every key the
+# image shipped and this file omitted was simply gone.
+#
+# The symptom was the admin console failing to sign in:
+#
+#   invalid_target: No resource parameter supplied and no default resource
+#   server is configured
+#
+# The console requests the `system` scope, which needs the Direct API, which is
+# enabled by the `server.security` block below. That block was among the ones
+# dropped. The database, crypto and jwt blocks were dropped too; they happened
+# to match the binary's built-in defaults, which is why the server started
+# normally and nothing in the logs pointed here.
+#
+# So this is the shipped 1.1.1 file in full, with three deliberate changes,
+# each marked CHANGED. When upgrading ThunderID, diff the image's file against
+# this one and carry across anything new:
+#
+#   docker run --rm --entrypoint cat ghcr.io/thunder-id/thunderid:<ver> \
+#     /opt/thunderid/deployment.yaml
 
 server:
-  # Bind address inside the container — keep 0.0.0.0, it is not the public name.
+  # Bind address inside the container — not the public name.
   hostname: "0.0.0.0"
-  port: 8090
-  # The public name. This is what ends up in the OpenID discovery document,
-  # and therefore what the `iss` claim of every token will be.
+  # CHANGED from "https://localhost:8090". This is what lands in the OpenID
+  # discovery document, and therefore in the `iss` claim of every token.
   public_url: "https://__HOST_IDP__:8090"
+  port: 8090
+  security:
+    # Gates the Direct API endpoints. The secret is generated into
+    # config/secrets/direct_auth_secret by setup.sh and read at load time.
+    # Callers present it in the Direct-Auth-Secret header.
+    #
+    # Do not drop this block. Without it the Direct API is unavailable, and
+    # the admin console's login goes with it.
+    direct_auth_secret: "file://config/secrets/direct_auth_secret"
 
 tls:
-  # TLS 1.3 only, as shipped.
   min_version: "1.3"
   # Replaced with the Let's Encrypt pair by scripts/deploy-certs.sh.
   #
-  # These two files live in the same volume as the setup-generated key material
-  # (crypto.key, signing.cert, signing.key). Replace ONLY these two. Overwriting
-  # the others destroys the deployment's identity: every issued token becomes
-  # unverifiable and everything encrypted at rest becomes unreadable.
+  # These two live in the same volume as the setup-generated key material
+  # (crypto.key, signing.cert, signing.key, ecdsa-signing.*). Replace ONLY
+  # these two. Overwriting the others destroys the deployment's identity:
+  # every issued token becomes unverifiable and everything encrypted at rest
+  # becomes unreadable.
   cert_file: "config/certs/server.cert"
   key_file: "config/certs/server.key"
 
+database:
+  config:
+    type: "sqlite"
+    sqlite:
+      path: "database/configdb.db"
+      options: "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
+      max_open_conns: 500
+      max_idle_conns: 100
+      conn_max_lifetime: 3600
+
+  runtime_transient:
+    type: "sqlite"
+    sqlite:
+      path: "database/runtime_transient.db"
+      options: "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
+      max_open_conns: 500
+      max_idle_conns: 100
+      conn_max_lifetime: 3600
+
+  entity:
+    type: "sqlite"
+    sqlite:
+      path: "database/entitydb.db"
+      options: "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
+      max_open_conns: 500
+      max_idle_conns: 100
+      conn_max_lifetime: 3600
+
+  runtime_persistent:
+    type: "sqlite"
+    sqlite:
+      path: "database/runtime_persistent.db"
+      options: "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
+      max_open_conns: 500
+      max_idle_conns: 100
+      conn_max_lifetime: 3600
+
+crypto:
+  encryption:
+    key: "file://config/certs/crypto.key"
+  password_hashing:
+    algorithm: "PBKDF2"
+  keys:
+    - id: "default-key"
+      cert_file: "config/certs/signing.cert"
+      key_file: "config/certs/signing.key"
+    - id: "ecdsa-key"
+      cert_file: "config/certs/ecdsa-signing.cert"
+      key_file: "config/certs/ecdsa-signing.key"
+
+jwt:
+    preferred_key_id: "default-key"
+
 passkey:
   allowed_origins:
+    # CHANGED from "https://localhost:8090".
     - "https://__HOST_IDP__:8090"
+
+# Sample SMTP settings, exactly as shipped. Nothing in this demo sends email;
+# pointing this at a real server is a decision for a real deployment.
+email:
+  smtp:
+    host: "127.0.0.1"
+    port: 2525
+    username: "dev"
+    password: "dev"
+    from_address: "noreply@thunderid.dev"
+    enable_start_tls: false
+    enable_authentication: true
