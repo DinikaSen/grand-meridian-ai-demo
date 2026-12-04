@@ -23,6 +23,9 @@ const truncate = (s, n) => (s.length > n ? s.slice(0, n) + "…" : s);
 
 const KIND = { token: "TOKEN", http: "HTTP", llm: "LLM", mcp: "MCP", a2a: "A2A" };
 
+/* Numbers that crossed an A2A hop arrive as floats (200.0); show them whole. */
+const whole = (n) => (typeof n === "number" ? Math.round(n) : n);
+
 /* Every event in a turn, parents before their children. */
 function flatten(events, depth = 0, out = []) {
   (events || []).forEach((e) => {
@@ -33,7 +36,7 @@ function flatten(events, depth = 0, out = []) {
 }
 
 function verdict(e) {
-  const code = e.http_status != null ? " " + e.http_status : "";
+  const code = e.http_status != null ? " " + whole(e.http_status) : "";
   if (e.status === "denied") return `<span class="net-st bad">refused${esc(code)}</span>`;
   if (e.status === "blocked") return `<span class="net-st bad">guardrail${esc(code)}</span>`;
   if (e.status === "error") return `<span class="net-st warn">failed${esc(code)}</span>`;
@@ -75,7 +78,7 @@ function detailRows(e) {
   if (d.arguments && Object.keys(d.arguments).length) add("arguments", pretty(d.arguments));
   add("task", d.task_id);
   add("task state", d.task_state);
-  if (d.prompt_tokens != null) add("tokens", `${d.prompt_tokens} prompt · ${d.completion_tokens ?? 0} completion`);
+  if (d.prompt_tokens != null) add("tokens", `${whole(d.prompt_tokens)} prompt · ${whole(d.completion_tokens ?? 0)} completion`);
   add("result", d.result);
   add("reply", d.reply);
   add("error", d.error);
@@ -92,7 +95,7 @@ function row({ e, depth }, i) {
       <span class="net-who">${esc(e.actor)} <span class="arrow">→</span> ${esc(e.target)}</span>
       <span class="net-what">${summary(e)}</span>
       ${verdict(e)}
-      <span class="net-ms">${e.ms != null ? esc(e.ms) + " ms" : ""}</span>
+      <span class="net-ms">${e.ms != null ? esc(whole(e.ms)) + " ms" : ""}</span>
     </summary>
     <div class="net-detail">${detailRows(e)}</div>
   </details>`;
