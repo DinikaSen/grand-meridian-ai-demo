@@ -1,0 +1,21 @@
+# Default resource server. Mounted into
+# /opt/thunderid/config/resources/server_configs/ on the server.
+#
+# Without this the admin console cannot sign in. It requests the `system`
+# scope and sends no `resource` parameter, and ThunderID answers
+#
+#   invalid_target: No resource parameter supplied and no default resource
+#   server is configured
+#
+# The id is the built-in System resource server, fixed in the image's
+# bootstrap/01-default-resources.yaml. Its *identifier* stays
+# https://localhost:8090/mcp whatever public_url says (thunder-id/thunderid
+# issue #5598); that does not matter here, because the default is looked up
+# by id.
+#
+# Set declaratively, so a runtime PUT /server-config/defaultResourceServer is
+# rejected (SCF-1007) while this file is mounted.
+# https://thunderid.dev/docs/next/deployment/configuration/
+name: defaultResourceServer
+value:
+  resourceServerId: "01900000-0000-7000-8000-000000000020"

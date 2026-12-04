@@ -63,6 +63,8 @@ services:
       - ./deployment.yaml:/opt/thunderid/deployment.yaml:ro
       - ./console-config.js:/opt/thunderid/apps/console/config.js:ro
       - ./gate-config.js:/opt/thunderid/apps/gate/config.js:ro
+      # What lets the admin console sign in. See the file's own header.
+      - ./defaultResourceServer.yaml:/opt/thunderid/config/resources/server_configs/defaultResourceServer.yaml:ro
 
 volumes:
   thunderid-db:

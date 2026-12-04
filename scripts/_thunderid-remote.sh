@@ -17,6 +17,7 @@ for f in deployment.yaml console-config.js gate-config.js; do
   sed "s|__HOST_IDP__|$HOST_IDP|g" "$STAGE/${f}.template" > "$IDP/$f"
 done
 install -m 644 "$STAGE/docker-compose.yaml" "$IDP/docker-compose.yaml"
+install -m 644 "$STAGE/defaultResourceServer.yaml" "$IDP/defaultResourceServer.yaml"
 
 cd "$IDP"
 # shellcheck disable=SC1091

@@ -21,7 +21,7 @@ fi
 echo "== upload"
 scripts/ssh.sh open
 STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
-cp thunderid/docker-compose.yaml thunderid/*.template versions.env \
+cp thunderid/docker-compose.yaml thunderid/defaultResourceServer.yaml thunderid/*.template versions.env \
    scripts/_thunderid-remote.sh "$STAGE/"
 tar czf - -C "$STAGE" . | scripts/ssh.sh \
   'rm -rf /opt/wso2/_stage-idp && mkdir -p /opt/wso2/_stage-idp && tar xzf - -C /opt/wso2/_stage-idp' 2>/dev/null
