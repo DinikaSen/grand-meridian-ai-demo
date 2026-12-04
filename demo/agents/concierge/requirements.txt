@@ -31,3 +31,10 @@ traceloop-sdk==0.51.1
 # and/or #4025 merge AND traceloop-sdk re-pins to a fixed instrumentor
 # release.
 wrapt<2
+# Held below 1.46. OpenTelemetry 1.46.0 (released 2026-12-04) made
+# opentelemetry._logs.get_logger keyword-only, and FastAPI 0.165's built-in
+# telemetry still calls it positionally, so every request fails with
+# "get_logger() takes 1 positional argument" and the agent answers 500.
+# Drop this once FastAPI and OpenTelemetry agree again.
+opentelemetry-api<1.46
+opentelemetry-sdk<1.46
