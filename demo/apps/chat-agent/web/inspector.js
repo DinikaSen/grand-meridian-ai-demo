@@ -36,16 +36,28 @@ function totalsOf(t) {
   };
 }
 
-/* What the gateway said when it refused. Policies answer in different
-   shapes, so pull out the human-readable part where there is one. */
-function refusalText(step) {
+/* What the gateway said when it refused. A guardrail answers with
+   {type, message: {interveningGuardrail, actionReason, assessments, ...}};
+   other policies use other shapes, so fall back to whatever text there is. */
+function refusalInfo(step) {
   const r = step.response;
-  if (!r) return step.error || "";
-  if (typeof r === "string") return r;
-  const msg = r.message || (r.error && (r.error.message || r.error)) || r.description || r.raw;
-  if (typeof msg === "string") return msg;
-  return pretty(r);
+  if (!r || typeof r !== "object") return { policy: null, text: r || step.error || "" };
+  const m = r.message;
+  if (m && typeof m === "object") {
+    const lines = [m.actionReason, m.assessments && m.assessments !== m.actionReason ? m.assessments : null]
+      .filter(Boolean)
+      .map((x) => (typeof x === "string" ? x : pretty(x)));
+    return {
+      policy: m.interveningGuardrail || r.type || null,
+      action: m.action,
+      direction: m.direction,
+      text: lines.join("\n") || pretty(m),
+    };
+  }
+  const text = (typeof m === "string" && m) || (r.error && (r.error.message || r.error)) || r.description || r.raw;
+  return { policy: r.type || null, text: typeof text === "string" ? text : pretty(r) };
 }
+const refusalText = (step) => refusalInfo(step).text;
 
 function refusalBlock(t) {
   const step = (t.steps || []).find((s) => s.kind);
@@ -61,11 +73,14 @@ function refusalBlock(t) {
       <div class="mono-box">${esc(step.error || refusalText(step))}</div>
     </div>`;
   }
-  const label = step.kind === "rate_limited" ? "rate limited" : "policy violation";
+  const info = refusalInfo(step);
+  const label = info.policy || (step.kind === "rate_limited" ? "rate limited" : "policy violation");
+  const where = [info.direction ? info.direction.toLowerCase() + " phase" : null, `HTTP ${step.status ?? "?"}`]
+    .filter(Boolean).join(" · ");
   return `<div class="tsec">
-    <div class="row">${pill(label, "block")}
-      <span class="cap">rejected at the gateway · HTTP ${esc(step.status ?? "?")}</span></div>
-    <div class="mono-box">${esc(refusalText(step))}</div>
+    <div class="row">${pill(label, "block-solid")}
+      <span class="cap">rejected at the gateway · ${esc(where)}</span></div>
+    <div class="mono-box">${esc(info.text)}</div>
     ${never}
   </div>`;
 }

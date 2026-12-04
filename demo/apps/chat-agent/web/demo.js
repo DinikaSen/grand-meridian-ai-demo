@@ -86,6 +86,48 @@ async function refreshInspector() {
   }
 }
 
+/* ---------- policies strip ---------- */
+
+let POLICIES = null;
+
+const polPill = (p, tone) =>
+  `<span class="ipill ${tone}" title="${Inspector.esc(JSON.stringify(p.params || {}, null, 1))}">${Inspector.esc(p.name)}${p.version ? " " + Inspector.esc(p.version) : ""}</span>`;
+
+function polList(entry) {
+  if (!entry) return `<span class="ipill mute">not configured</span>`;
+  if (entry.missing) return `<span class="who">${Inspector.esc(entry.context)}</span><span class="ipill warn">not found on the gateway</span>`;
+  const pills = entry.policies.length
+    ? entry.policies.map((p) => polPill(p, "ok")).join("")
+    : `<span class="ipill mute">none</span>`;
+  return `<span class="who">${Inspector.esc(entry.name || entry.context)}</span>${pills}`;
+}
+
+/* Shows the chain on whichever LLM proxy the toggle currently points at, so
+   flipping the switch visibly changes the list. */
+function renderPolicies() {
+  const llm = $("polLlm"), mcp = $("polMcp"), note = $("polNote");
+  if (!POLICIES) { llm.innerHTML = `<span class="ipill mute">loading…</span>`; return; }
+  if (!POLICIES.ok) {
+    /* Unreachable without access to the gateway controller. Say so; never
+       fall back to a list kept in this app. */
+    llm.innerHTML = `<span class="ipill warn">policy list unavailable</span>`;
+    mcp.innerHTML = "";
+    note.textContent = POLICIES.error || "";
+    return;
+  }
+  const on = guardInput.checked;
+  llm.innerHTML = polList(on ? POLICIES.llm.guarded : POLICIES.llm.unguarded);
+  mcp.innerHTML = Object.values(POLICIES.mcp).map(polList).join(`<span class="sep"></span>`);
+  note.textContent =
+    "What is attached, not what fired: a policy that rewrites a request leaves no trace on a successful response. Hover a policy for its settings.";
+}
+
+async function loadPolicies() {
+  try { POLICIES = await (await fetch("/api/policies")).json(); }
+  catch { POLICIES = { ok: false, error: "could not load the policy list" }; }
+  renderPolicies();
+}
+
 /* ---------- setup ---------- */
 
 async function boot() {
@@ -125,6 +167,8 @@ async function boot() {
     /* prompts are a convenience; the page works without them */
   }
 
+  loadPolicies();
+
   /* Resuming a session: rebuild the thread from the traces. */
   const traces = await refreshInspector();
   traces.forEach((t) => {
@@ -148,6 +192,7 @@ guardToggle.addEventListener("click", (e) => {
     const on = guardInput.checked;
     if (guardToggle.dataset.on !== String(on)) {
       guardToggle.dataset.on = String(on);
+      renderPolicies();
       divider(on ? "guardrails on — calling the guarded proxy" : "guardrails off — calling the open proxy");
     }
   }, 0);

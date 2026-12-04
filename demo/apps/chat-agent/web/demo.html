@@ -49,8 +49,15 @@
 
     <!-- INSPECTOR -->
     <aside class="col right">
+      <!-- Read live from the gateway controller. What is attached, not what fired. -->
+      <div class="policies" id="policies">
+        <div class="pol-title">Policies attached · live from the gateway</div>
+        <div class="pol-row"><span class="pol-k">LLM proxy</span><span class="pol-v" id="polLlm"></span></div>
+        <div class="pol-row"><span class="pol-k">MCP proxies</span><span class="pol-v" id="polMcp"></span></div>
+        <div class="pol-note" id="polNote"></div>
+      </div>
       <div class="insp-head">
-        <h2>What the gateway did</h2>
+        <h2>What the gateway did · per turn</h2>
         <span class="spacer"></span>
         <span class="sub" id="inspSummary"></span>
       </div>

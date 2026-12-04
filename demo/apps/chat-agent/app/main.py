@@ -25,7 +25,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agent, config, llm, mcp_client
+from . import agent, config, gateway_introspect, llm, mcp_client
 from .auth import TokenError, tokens
 
 logging.basicConfig(
@@ -210,6 +210,12 @@ async def properties() -> dict[str, Any]:
     if items:
         _properties_cache = (_time.time(), items)
     return {"properties": items, "cached": False}
+
+
+@app.get("/api/policies")
+async def policies() -> dict[str, Any]:
+    """Policies attached to the proxies this app calls, read from the gateway."""
+    return await gateway_introspect.policies()
 
 
 @app.get("/api/status")

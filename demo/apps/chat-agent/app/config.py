@@ -89,18 +89,26 @@ LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")
 GUARDRAILS_DEFAULT_ON = _bool("GUARDRAILS_DEFAULT_ON", True)
 
 # --- Behaviour -------------------------------------------------------------
-# The app sends no system prompt of its own when guardrails are on: the
-# gateway's prompt-decorator policy injects it, which is the point of that
-# beat. This is the fallback used when no gateway prompt is in play.
+# The app's own system prompt is deliberately permissive. Keeping the
+# assistant on the subject of hotels is the gateway's job (the
+# prompt-decorator policy on the guarded proxy); if the app said it too, the
+# guardrails-off side would decline off-topic questions all by itself and the
+# toggle would appear to do nothing.
 FALLBACK_SYSTEM_PROMPT = os.getenv(
     "FALLBACK_SYSTEM_PROMPT",
-    "You are the Meridian Hotels assistant. Help guests with questions about "
-    "Meridian properties, rooms, rates and amenities. Use the tools available "
-    "to you rather than guessing. Be concise.",
+    "You are a helpful assistant on the Meridian Hotels website. Use the tools "
+    "available to you for anything about hotels, rooms, rates and amenities "
+    "rather than guessing. Be concise.",
 )
 # Sent even when guardrails are on, so you can demonstrate that the gateway's
 # injected prompt survives an application trying to override it.
 SEND_APP_SYSTEM_PROMPT = _bool("SEND_APP_SYSTEM_PROMPT", True)
+
+# --- Gateway controller, for the inspector's "policies attached" strip ------
+# Optional, read-only, and an admin credential: see gateway_introspect.py.
+GATEWAY_CONTROLLER_URL = _opt("GATEWAY_CONTROLLER_URL")
+GATEWAY_CONTROLLER_USER = os.getenv("GATEWAY_CONTROLLER_USER", "admin")
+GATEWAY_CONTROLLER_PASSWORD = _opt("GATEWAY_CONTROLLER_PASSWORD")
 
 # Where the landing page's "Sign in" button goes: the signed-in sample app.
 # Unset hides the button rather than leaving a dead control on the page.
