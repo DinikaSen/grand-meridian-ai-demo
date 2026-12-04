@@ -77,6 +77,10 @@ MCP_RESERVATIONS_URL = _opt("MCP_RESERVATIONS_URL")
 LLM_BASE_URL_UNGUARDED = _opt("LLM_BASE_URL_UNGUARDED")
 LLM_BASE_URL_GUARDED = _opt("LLM_BASE_URL_GUARDED")
 LLM_API_KEY = _opt("LLM_API_KEY")
+# Each proxy is its own subscription in the gateway, so each has its own key.
+# LLM_API_KEY is the fallback for a deployment where one key covers both.
+LLM_API_KEY_GUARDED = _opt("LLM_API_KEY_GUARDED")
+LLM_API_KEY_UNGUARDED = _opt("LLM_API_KEY_UNGUARDED")
 LLM_API_KEY_HEADER = os.getenv("LLM_API_KEY_HEADER", "X-API-Key")
 LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")
 
@@ -136,6 +140,13 @@ def llm_base(guarded: bool) -> str | None:
     return LLM_BASE_URL_UNGUARDED or LLM_BASE_URL_GUARDED
 
 
+def llm_key(guarded: bool) -> str | None:
+    """The subscription key for the proxy llm_base(guarded) returns."""
+    if guarded:
+        return LLM_API_KEY_GUARDED or LLM_API_KEY or LLM_API_KEY_UNGUARDED
+    return LLM_API_KEY_UNGUARDED or LLM_API_KEY or LLM_API_KEY_GUARDED
+
+
 def toggle_available() -> bool:
     """Both proxies configured, so flipping the toggle actually changes something."""
     return bool(LLM_BASE_URL_GUARDED and LLM_BASE_URL_UNGUARDED)
@@ -151,8 +162,8 @@ def missing() -> list[str]:
     gaps = []
     if not (LLM_BASE_URL_GUARDED or LLM_BASE_URL_UNGUARDED):
         gaps.append("LLM_BASE_URL_GUARDED or LLM_BASE_URL_UNGUARDED")
-    if not LLM_API_KEY:
-        gaps.append("LLM_API_KEY")
+    if not (LLM_API_KEY or LLM_API_KEY_GUARDED or LLM_API_KEY_UNGUARDED):
+        gaps.append("LLM_API_KEY (or LLM_API_KEY_GUARDED / LLM_API_KEY_UNGUARDED)")
     # OAuth is only required once some of it is set: a half-filled client is a
     # mistake, an empty one means the proxies are still anonymous.
     partial = [n for n, v in (

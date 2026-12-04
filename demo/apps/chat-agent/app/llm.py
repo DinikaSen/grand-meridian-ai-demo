@@ -105,7 +105,7 @@ async def chat(
                 url,
                 json=body,
                 headers={
-                    config.LLM_API_KEY_HEADER: config.LLM_API_KEY or "",
+                    config.LLM_API_KEY_HEADER: config.llm_key(guarded) or "",
                     "Content-Type": "application/json",
                     "Accept": "application/json",
                 },
@@ -165,7 +165,7 @@ async def models(guarded: bool = True) -> dict[str, Any]:
     ) as client:
         r = await client.get(
             base.rstrip("/") + "/models",
-            headers={config.LLM_API_KEY_HEADER: config.LLM_API_KEY or ""},
+            headers={config.LLM_API_KEY_HEADER: config.llm_key(guarded) or ""},
         )
     try:
         return {"status": r.status_code, "body": r.json()}
