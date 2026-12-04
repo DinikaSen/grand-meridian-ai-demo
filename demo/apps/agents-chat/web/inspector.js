@@ -46,15 +46,21 @@ function body(value) {
     const text = typeof item.content === "string" ? item.content : item.tool_calls ? "→ " + item.tool_calls.map((c) => (c.function || {}).name).join(", ") : f.description || "";
     return `<span class="j-s">${esc(name)}</span> <span class="nx-none">${esc(truncate(String(text).replace(/\s+/g, " "), 90))}</span>`;
   };
-  const parts = Object.entries(value).map(([k, v]) => {
+  /* A value as JSON text: a string keeps its quotes, null reads as null. */
+  const json = (v) =>
+    typeof v === "string" ? `<span class="j-s">${esc(JSON.stringify(v))}</span>`
+    : v === null ? `<span class="j-b">null</span>` : colour(v);
+  const entries = Object.entries(value);
+  const parts = entries.map(([k, v], n) => {
+    const comma = n < entries.length - 1 ? "," : "";
     const key = `<span class="j-k">&quot;${esc(k)}&quot;</span>: `;
     const foldable = Array.isArray(v) && v.length > 2 && v.every((x) => x && typeof x === "object");
-    if (!foldable) return `<pre class="nx-json">  ${key}${indent(colour(v))}</pre>`;
+    if (!foldable) return `<pre class="nx-json">  ${key}${indent(json(v))}${comma}</pre>`;
     const items = v.map((item, i) => {
       const open = k === "messages" && i >= v.length - 2 ? " open" : "";
       return `<details class="nx-fold"${open}><summary><span class="nx-none">${i}</span> ${label(item)}</summary><pre class="nx-json">${colour(item)}</pre></details>`;
     }).join("");
-    return `<pre class="nx-json">  ${key}[ <span class="nx-none">${v.length} items — click one to open</span></pre>${items}<pre class="nx-json">  ]</pre>`;
+    return `<pre class="nx-json">  ${key}[ <span class="nx-none">${v.length} items — click one to open</span></pre>${items}<pre class="nx-json">  ]${comma}</pre>`;
   });
   return `<pre class="nx-json">{</pre>${parts.join("")}<pre class="nx-json">}</pre>`;
 }
