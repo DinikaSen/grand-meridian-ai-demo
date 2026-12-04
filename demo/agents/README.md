@@ -25,6 +25,20 @@ carries over when you flip it, so you can get a quote from the reader, ask it
 to book, see it refused, switch, and book. `compare.html` asks both agents
 the same question at once.
 
+## Who may call whom
+
+Every hop is an identity that Agent Manager issued, checked by its gateway.
+There are no API keys.
+
+| Call | Credential | Checked by |
+|---|---|---|
+| Browser to the chat page | none; it is a public page | nothing |
+| Chat page to an agent | a ThunderID token for the chat page's own identity | the agent endpoint's OAuth security |
+| Agent to an MCP server | a ThunderID token for that agent's identity, with the scopes of its role | the MCP server's OAuth security, per tool |
+
+The browser only ever talks to the chat page's backend (`api/chat/<agent>`),
+so the agents cannot be called from the internet without a token.
+
 ## Where the hotel data comes from
 
 The agents hold no data. Every answer comes from two MCP proxies in Agent
@@ -47,6 +61,7 @@ those for a token per proxy and never sees another agent's.
 | `OPENAI_URL`, `OPENAI_API_KEY` | both agents | Set by Agent Manager when an LLM provider is attached; calls then go through its gateway. |
 | `OPENAI_API_KEY_DEFAULT` | both agents | Only if no provider is attached: calls OpenAI directly. |
 | `OPENAI_MODEL` | both agents | Defaults to `gpt-4o`. |
+| `AGENTS_BASE` | chat page | Public address the agents are served under; each agent is `<base>/<name>/chat`. |
 | `SYSTEM_PROMPT_VARIANT` | concierge | `broken` selects a weakened prompt, to show an evaluation score dropping. |
 
 Each directory is built with the Python buildpack and started with

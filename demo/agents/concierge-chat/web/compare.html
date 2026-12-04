@@ -264,25 +264,12 @@
 
 <script>
 (function () {
-  // When this page is itself served from an
-  // AMP gateway domain (*.agents.<domain>), call the co-located agents same-origin
-  // so the browser never triggers a CORS preflight. Locally, fall back to
-  // the known local gateway address.
-  const GATEWAY_BASE = (() => {
-    // Same rule as widget.js: this page's own origin, unless ?agents=<base url>
-    // was given once (it is remembered) because the page is served elsewhere.
-    const LS_KEY = "meridianAgentsBase";
-    let q = null;
-    try { q = new URLSearchParams(window.location.search).get("agents"); } catch (_) {}
-    if (q === "reset") { try { localStorage.removeItem(LS_KEY); } catch (_) {} return window.location.origin; }
-    if (q) { try { new URL(q); localStorage.setItem(LS_KEY, q); return q.replace(/\/$/, ""); } catch (_) {} }
-    try { const st = localStorage.getItem(LS_KEY); if (st) { new URL(st); return st; } } catch (_) {}
-    return window.location.origin;
-  })();
-
+  // The browser does not call the agents. Each question goes to this page's
+  // own backend (api/chat/<agent>, see main.py), which calls the agent with a
+  // ThunderID token for the page's identity.
   const AGENTS = {
-    full:   { url: GATEWAY_BASE + "/concierge-booking/chat",  threadEl: document.getElementById("thread-full"),   sessionId: "compare-full-" + Math.random().toString(36).slice(2) },
-    reader: { url: GATEWAY_BASE + "/concierge-reader/chat",   threadEl: document.getElementById("thread-reader"), sessionId: "compare-reader-" + Math.random().toString(36).slice(2) },
+    full:   { url: "api/chat/booking",  threadEl: document.getElementById("thread-full"),   sessionId: "compare-full-" + Math.random().toString(36).slice(2) },
+    reader: { url: "api/chat/reader",   threadEl: document.getElementById("thread-reader"), sessionId: "compare-reader-" + Math.random().toString(36).slice(2) },
   };
 
   const DENIED_FALLBACK = "I'm having trouble reaching our systems right now — could you try that again in a moment?";

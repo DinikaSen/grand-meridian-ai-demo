@@ -14,27 +14,12 @@
   // and switching between them in one conversation is the demo. There is no
   // routing here and no third agent deciding.
   //
-  // The page is deployed in the same Agent Manager project as the agents, so
-  // their addresses are this page's own origin plus the agent name. For a page
-  // served from somewhere else, pass ?agents=<base url> once; it is remembered.
-  const AGENTS_BASE = (() => {
-    const LS_KEY = "meridianAgentsBase";
-    const fallback = window.MERIDIAN_AGENTS_BASE || window.location.origin;
-    let fromQuery = null;
-    try { fromQuery = new URLSearchParams(window.location.search).get("agents"); } catch (_) {}
-    if (fromQuery === "reset") { try { localStorage.removeItem(LS_KEY); } catch (_) {} return fallback; }
-    if (fromQuery) {
-      try { new URL(fromQuery); } catch (_) { return fallback; }
-      try { localStorage.setItem(LS_KEY, fromQuery); } catch (_) {}
-      return fromQuery.replace(/\/$/, "");
-    }
-    try { const stored = localStorage.getItem(LS_KEY); if (stored) { new URL(stored); return stored; } } catch (_) {}
-    return fallback;
-  })();
-
+  // The browser does not call the agents. Each message goes to this page's
+  // own backend (api/chat/<agent>, see main.py), which signs in to ThunderID
+  // with the page's identity and calls the agent with that token.
   const AGENTS = {
-    reader:  { label: "Concierge Reader Agent",  short: "Reader",  url: AGENTS_BASE + "/concierge-reader/chat" },
-    booking: { label: "Concierge Booking Agent", short: "Booking", url: AGENTS_BASE + "/concierge-booking/chat" },
+    reader:  { label: "Concierge Reader Agent",  short: "Reader",  url: "api/chat/reader" },
+    booking: { label: "Concierge Booking Agent", short: "Booking", url: "api/chat/booking" },
   };
   let activeAgent = "reader";
 
