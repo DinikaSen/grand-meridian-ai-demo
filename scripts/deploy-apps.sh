@@ -50,8 +50,11 @@ for app in chat-agent my-meridian agents-chat; do
   mkdir -p "$STAGE/$app"
   cp -r "demo/apps/$app/app" "demo/apps/$app/web" \
         "demo/apps/$app/requirements.txt" "demo/apps/$app/Dockerfile" "demo/apps/$app/.dockerignore" "$STAGE/$app/"
-  # Only the two concierge apps have suggested prompts.
-  [[ -f "demo/apps/$app/prompts.json" ]] && cp "demo/apps/$app/prompts.json" "$STAGE/$app/"
+  # The data files each app reads at run time: prompts, and for the agents
+  # chat its setup description and hotel list.
+  for f in prompts.json setup.json properties.json; do
+    [[ -f "demo/apps/$app/$f" ]] && cp "demo/apps/$app/$f" "$STAGE/$app/"
+  done
   find "$STAGE/$app" -name __pycache__ -type d -prune -exec rm -r {} +
 done
 cp demo/apps/docker-compose.yaml scripts/_apps-remote.sh scripts/deploy-certs.sh "$STAGE/"

@@ -27,7 +27,7 @@ from typing import Any, Awaitable, Callable
 
 import httpx
 import requests
-from a2a.helpers import new_task_from_user_message, new_text_part
+from a2a.helpers import new_data_part, new_task_from_user_message, new_text_part
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
 from a2a.server.request_handlers import DefaultRequestHandler
@@ -43,9 +43,12 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_openai import ChatOpenAI
 from langgraph.prebuilt import create_react_agent
 
+import activity
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("booking")
 
+ACTOR = "Booking Agent"
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o")
 PORT = int(os.environ.get("PORT", "8000"))
 RPC_PATH = "/rpc"
@@ -146,6 +149,10 @@ class _AgentIDAuth(httpx.Auth):
                 # an access denial rather than an opaque crash.
             return self._token
 
+    def claims(self) -> dict[str, Any]:
+        """Who the current token is for and which scopes it carries."""
+        return activity.claims_summary(self._token)
+
     def sync_auth_flow(self, request):
         request.headers["Authorization"] = f"Bearer {self._current()}"
         response = yield request
@@ -179,24 +186,40 @@ def _find_http_status_error(exc: BaseException) -> httpx.HTTPStatusError | None:
 
 
 
-def _as_text(tool_: Any) -> Any:
-    """Hand an MCP tool's result to the model as plain text, and a refusal by
-    the gateway as a statement the model can report. See the same wrapper in
-    the concierge agent for why."""
+def _governed(tool_: Any, auth: "_AgentIDAuth") -> Any:
+    """Hand an MCP tool's result to the model as plain text, a refusal by the
+    gateway as a statement the model can report, and record each call. See the
+    same wrapper in the concierge agent for why."""
     inner = tool_.coroutine
     if inner is None:
         return tool_
     with_artifact = getattr(tool_, "response_format", "content") == "content_and_artifact"
 
     async def run(*args: Any, **kwargs: Any) -> Any:
+        started = time.perf_counter()
+        event = {
+            "actor": ACTOR,
+            "kind": "mcp",
+            "target": "Reservations MCP",
+            "title": tool_.name,
+            "detail": {"arguments": kwargs, "identity": auth.claims()},
+        }
+
+        def done(status: str, http_status: int | None, **more: Any) -> None:
+            event.update(status=status, http_status=http_status, ms=round((time.perf_counter() - started) * 1000))
+            event["detail"].update(more)
+            activity.record(event)
+
         try:
             result = await inner(*args, **kwargs)
         except BaseException as e:
             denied = _find_http_status_error(e)
             if denied is None or denied.response.status_code not in (401, 403):
+                done("error", denied.response.status_code if denied is not None else None, error=activity.preview(str(e), 200))
                 raise
             code = denied.response.status_code
             log.warning("tool %s refused by the gateway (HTTP %s)", tool_.name, code)
+            done("denied", code, reason="The scopes on this agent's token do not cover this tool.")
             text = f"REFUSED: the gateway did not allow this agent to call {tool_.name} (HTTP {code})."
             return (text, None) if with_artifact else text
         content, rest = (result[0], result[1:]) if isinstance(result, tuple) else (result, None)
@@ -204,6 +227,7 @@ def _as_text(tool_: Any) -> Any:
             content = "\n".join(
                 block.get("text", "") if isinstance(block, dict) else str(block) for block in content
             )
+        done("ok", 200, result=activity.preview(content))
         return (content, *rest) if rest is not None else content
 
     tool_.coroutine = run
@@ -241,10 +265,11 @@ async def _get_agent() -> Any:
         minted = _mint_mcp_token(url) if url else None
         if minted:
             try:
+                auth = _AgentIDAuth(url, *minted)
                 client = MultiServerMCPClient(
-                    {"meridian_reservations": {"url": url, "transport": "streamable_http", "auth": _AgentIDAuth(url, *minted)}}
+                    {"meridian_reservations": {"url": url, "transport": "streamable_http", "auth": auth}}
                 )
-                tools = [_as_text(t) for t in await client.get_tools()]
+                tools = [_governed(t, auth) for t in await client.get_tools()]
             except Exception as e:
                 log.warning("failed to fetch MCP tools from %s: %s", url, e)
         else:
@@ -282,14 +307,23 @@ class BookingExecutor(AgentExecutor):
         started = time.perf_counter()
         log.info("task %s request: %s", context.task_id, request[:300])
         try:
+            events = activity.start()
             agent = await _get_agent()
-            result = await agent.ainvoke({"messages": [HumanMessage(content=request)]})
+            result = await agent.ainvoke(
+                {"messages": [HumanMessage(content=request)]},
+                config={"callbacks": [activity.LLMTrace(ACTOR, "plain", events)]},
+            )
             answer = _final_text(result["messages"]) or "The booking agent produced no answer."
         except Exception as exc:  # noqa: BLE001 - report any failure on the task
             log.exception("task %s failed", context.task_id)
             await updater.failed(updater.new_agent_message([new_text_part(f"The booking agent could not finish this task: {exc}")]))
             return
         await updater.add_artifact([new_text_part(answer)], name="booking-result.txt", last_chunk=True)
+        # What this agent did to produce the answer, for a caller that wants to
+        # show it. Calls and outcomes only; no tokens.
+        await updater.add_artifact(
+            [new_data_part({"events": events}, media_type="application/json")], name="activity.json", last_chunk=True
+        )
         await updater.complete(updater.new_agent_message([new_text_part(answer)]))
         log.info("task %s done chars=%d elapsed_ms=%d", context.task_id, len(answer), int((time.perf_counter() - started) * 1000))
 
@@ -311,7 +345,7 @@ def build_agent_card() -> AgentCard:
         version="1.0.0",
         capabilities=AgentCapabilities(streaming=False, push_notifications=False),
         default_input_modes=["text/plain"],
-        default_output_modes=["text/plain"],
+        default_output_modes=["text/plain", "application/json"],
         supported_interfaces=[
             AgentInterface(url=f"{base_url}{RPC_PATH}", protocol_binding="JSONRPC", protocol_version=PROTOCOL_VERSION),
             AgentInterface(url=f"{base_url}{REST_PATH}", protocol_binding="HTTP+JSON", protocol_version=PROTOCOL_VERSION),

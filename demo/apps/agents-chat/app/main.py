@@ -1,8 +1,9 @@
-"""The Meridian Hotels page that talks to the Concierge Agent on Agent Manager.
+"""The Meridian Hotels site that talks to the Concierge Agent on Agent Manager.
 
-A web app, not an agent. It serves the pages in web/ and makes the one backend
-call they need: the browser posts each message to api/chat/<agent>, and this
-app calls that agent on Agent Manager.
+A web app, not an agent. It serves the same pages as the AI Gateway chat app
+(demo/apps/chat-agent) — the hotel site with its concierge widget, and the
+presenter view at /demo — and makes the one backend call they need: the
+browser posts each message here, and this app calls the Concierge Agent.
 
 The agents require a ThunderID token on their endpoints. This app is an
 application registered in the Agent Manager environment's ThunderID; it signs
@@ -11,31 +12,45 @@ No API key exists anywhere, and the browser never sees a credential.
 
 This app forwards; it does not route, read or change the conversation. What
 the agent does with a message — including handing a booking to the Booking
-Agent — happens on Agent Manager.
+Agent — happens on Agent Manager. The agent reports the calls it made with
+each reply, and /demo shows them beside the chat, with this app's own two
+calls (the token and the request to the agent) at the top.
 """
 
 from __future__ import annotations
 
+import base64
+import json
 import logging
 import os
 import threading
 import time
+import uuid
+from collections import defaultdict
+from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("agents-chat")
 
+ROOT = Path(__file__).resolve().parent.parent
+WEB = ROOT / "web"
+PROMPTS_FILE = ROOT / "prompts.json"
+SETUP_FILE = ROOT / "setup.json"
+PROPERTIES_FILE = ROOT / "properties.json"
+
 # Public address the agents are served under, e.g.
-# https://default-default.agents.<domain>. Each agent is <base>/<name>/chat.
+# https://default-default.agents.<domain>. The Concierge Agent is <base>/<name>/chat.
 AGENTS_BASE = os.environ.get("AGENTS_BASE", "").rstrip("/")
-# The one agent the page talks to. The Booking Agent is not here on purpose: it
-# is reached only by the Concierge Agent, over A2A.
-AGENTS = {"concierge": "concierge-agent"}
+CONCIERGE = os.environ.get("CONCIERGE_AGENT", "concierge-agent")
+ACTOR = "Web app"
+MAX_TRACES = 50
 
 # Refresh this long before the token's stated expiry, so one is never sent
 # that expires in flight.
@@ -45,42 +60,248 @@ _token: str | None = None
 _token_expires_at = 0.0
 _token_lock = threading.Lock()
 
+# session id -> traces, oldest first. In memory: a restart clears them.
+TRACES: dict[str, list[dict[str, Any]]] = defaultdict(list)
+# session id -> how many times it has been reset. The agent keeps each
+# conversation under the session id it is given, so a reset moves to a new one.
+GENERATION: dict[str, int] = defaultdict(int)
 
-def _agent_token(force: bool = False) -> str | None:
+
+def _claims(token: str | None) -> dict[str, Any]:
+    """A few claims of the access token, for the activity view. Never the token."""
+    if not token or token.count(".") != 2:
+        return {}
+    try:
+        payload = token.split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    except Exception:
+        return {}
+    scope = claims.get("scope")
+    return {
+        "client": claims.get("client_id") or claims.get("azp") or claims.get("sub"),
+        "audience": claims.get("aud"),
+        "scopes": scope.split() if isinstance(scope, str) else (scope or []),
+        "issuer": claims.get("iss"),
+    }
+
+
+def _app_token(force: bool = False) -> tuple[str | None, dict[str, Any] | None]:
     """An access token for this application, cached until shortly before it
-    expires. None when no client is configured, in which case the agents are
-    called without a token (only useful against agents with no endpoint
-    security, for local development)."""
+    expires, and an activity event if one was fetched just now. (None, None)
+    when no client is configured, in which case the agent is called without a
+    token — only useful against an agent with no endpoint security."""
     global _token, _token_expires_at
     client_id = os.environ.get("OAUTH_CLIENT_ID")
     client_secret = os.environ.get("OAUTH_CLIENT_SECRET")
     endpoint = os.environ.get("OAUTH_TOKEN_URL")
     if not (client_id and client_secret and endpoint):
-        return None
+        return None, None
     with _token_lock:
         if not force and _token and time.monotonic() < _token_expires_at:
-            return _token
-        resp = httpx.post(
-            endpoint,
-            auth=(client_id, client_secret),
-            data={"grant_type": "client_credentials"},
-            timeout=20,
-        )
+            return _token, None
+        started = time.perf_counter()
+        resp = httpx.post(endpoint, auth=(client_id, client_secret), data={"grant_type": "client_credentials"}, timeout=20)
+        event = {
+            "actor": ACTOR,
+            "kind": "token",
+            "target": "ThunderID (Agent Manager environment)",
+            "title": "client credentials",
+            "status": "ok" if resp.status_code == 200 else "error",
+            "http_status": resp.status_code,
+            "ms": round((time.perf_counter() - started) * 1000),
+            "detail": {"endpoint": endpoint},
+        }
         resp.raise_for_status()
         body = resp.json()
         _token = body["access_token"]
         _token_expires_at = time.monotonic() + max(int(body.get("expires_in") or 300) - TOKEN_REFRESH_SKEW_S, 0)
-        log.info("obtained an access token for the application")
-        return _token
+        event["detail"].update(identity=_claims(_token), expires_in=body.get("expires_in"))
+        return _token, event
 
 
 app = FastAPI(title="Meridian Hotels Agents Chat")
 
 
+@app.middleware("http")
+async def no_stale_pages(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/static") or request.url.path in ("/", "/demo"):
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return response
+
+
 class ChatRequest(BaseModel):
     message: str
     session_id: str
-    context: dict[str, Any] | None = None
+    guardrails: bool | None = None
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    trace_id: str
+    outcome: str
+    blocked: bool
+    guardrails: bool
+
+
+def _outcome(events: list[dict[str, Any]], blocked: bool) -> str:
+    """One word for the turn, for the badge under the reply."""
+    if blocked:
+        return "blocked"
+    if any(e.get("kind") == "a2a" and e.get("status") == "ok" for e in events):
+        return "handed_over"
+    if any(e.get("status") == "denied" for e in events):
+        return "denied"
+    return "answered"
+
+
+@app.post("/chat", response_model=ChatResponse)
+async def chat(req: ChatRequest) -> ChatResponse:
+    if not req.message.strip():
+        raise HTTPException(status_code=400, detail="message is empty")
+    if not AGENTS_BASE:
+        raise HTTPException(status_code=503, detail="AGENTS_BASE is not configured")
+    guarded = True if req.guardrails is None else bool(req.guardrails)
+    url = f"{AGENTS_BASE}/{CONCIERGE}/chat"
+    agent_session = f"{req.session_id}.{GENERATION[req.session_id]}"
+    trace: dict[str, Any] = {
+        "id": uuid.uuid4().hex[:12],
+        "at": time.time(),
+        "user_message": req.message,
+        "guardrails": guarded,
+        "events": [],
+        "blocked": False,
+        "outcome": "error",
+    }
+    started = time.perf_counter()
+    reply = "I couldn't reach the concierge just then. Please try again in a moment."
+
+    async def call(token: str | None) -> httpx.Response:
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        async with httpx.AsyncClient(timeout=120) as client:
+            return await client.post(
+                url,
+                json={"message": req.message, "session_id": agent_session, "context": {"guardrails": guarded}},
+                headers=headers,
+            )
+
+    hop: dict[str, Any] = {
+        "actor": ACTOR,
+        "kind": "http",
+        "target": "Concierge Agent",
+        "title": "POST /chat",
+        "status": "error",
+        "detail": {"endpoint": url, "guardrails": "on" if guarded else "off"},
+    }
+    try:
+        token, token_event = _app_token()
+        if token_event:
+            trace["events"].append(token_event)
+        hop_started = time.perf_counter()
+        resp = await call(token)
+        if resp.status_code == 401 and token:
+            # The gateway may reject a token before its stated expiry; get a
+            # fresh one once and retry.
+            token, token_event = _app_token(force=True)
+            if token_event:
+                trace["events"].append(token_event)
+            resp = await call(token)
+        hop.update(http_status=resp.status_code, ms=round((time.perf_counter() - hop_started) * 1000))
+        hop["detail"]["identity"] = _claims(token)
+        if resp.status_code == 200:
+            data = resp.json()
+            reply = data.get("response") or reply
+            trace["blocked"] = bool(data.get("blocked"))
+            hop["status"] = "ok"
+            # The agent's own calls happened inside this one.
+            hop["children"] = data.get("steps") or []
+            trace["outcome"] = _outcome(hop["children"], trace["blocked"])
+        else:
+            log.warning("%s answered %s", CONCIERGE, resp.status_code)
+            hop["status"] = "denied" if resp.status_code in (401, 403) else "error"
+    except httpx.HTTPError as e:
+        log.warning("call to %s failed: %s", CONCIERGE, e)
+        hop["detail"]["error"] = str(e)[:200]
+    trace["events"].append(hop)
+
+    trace["ms"] = round((time.perf_counter() - started) * 1000)
+    trace["reply"] = reply
+    traces = TRACES[req.session_id]
+    traces.append(trace)
+    del traces[: max(0, len(traces) - MAX_TRACES)]
+    return ChatResponse(reply=reply, trace_id=trace["id"], outcome=trace["outcome"], blocked=trace["blocked"], guardrails=guarded)
+
+
+@app.post("/reset")
+async def reset(session_id: str) -> dict[str, Any]:
+    """Start a session again: forget its activity here, and give the agent a
+    new session id so it starts a new conversation too."""
+    TRACES.pop(session_id, None)
+    GENERATION[session_id] += 1
+    return {"ok": True}
+
+
+@app.get("/traces")
+async def traces(session_id: str, since: str | None = None) -> dict[str, Any]:
+    """Activity for a session, oldest first. `since` returns only later turns."""
+    items = TRACES.get(session_id, [])
+    if since:
+        for i, t in enumerate(items):
+            if t["id"] == since:
+                items = items[i + 1 :]
+                break
+    return {"traces": items, "count": len(items)}
+
+
+def _json_file(path: Path, key: str) -> dict[str, Any]:
+    """Read from disk each time, so a file can be edited between questions."""
+    try:
+        return json.loads(path.read_text())
+    except FileNotFoundError:
+        return {key: [], "error": f"{path.name} not found"}
+    except json.JSONDecodeError as exc:
+        return {key: [], "error": f"{path.name} is not valid JSON: {exc}"}
+
+
+@app.get("/prompts")
+async def prompts() -> dict[str, Any]:
+    """The canned prompts for the demo."""
+    data = _json_file(PROMPTS_FILE, "prompts")
+    return {"prompts": data.get("prompts", []), **({"error": data["error"]} if "error" in data else {})}
+
+
+@app.get("/api/setup")
+async def setup() -> dict[str, Any]:
+    """How the agents are set up in Agent Manager: roles, scopes, guardrails.
+    A description kept in setup.json, not read live from Agent Manager — this
+    app holds no credentials that could read it."""
+    return _json_file(SETUP_FILE, "agents")
+
+
+@app.get("/api/properties")
+async def properties() -> dict[str, Any]:
+    """The hotel grid on the landing page. A saved copy of what the Concierge
+    MCP server's list_properties returns; this app cannot call MCP servers."""
+    return {"properties": _json_file(PROPERTIES_FILE, "properties").get("properties", []), "cached": True}
+
+
+@app.get("/config")
+async def ui_config() -> dict[str, Any]:
+    return {
+        "toggle_available": True,
+        "guardrails_default": True,
+        "model": os.environ.get("MODEL_LABEL", "gpt-4o"),
+        "mcp_servers": ["Concierge MCP", "Reservations MCP"],
+        "agents": ["Concierge Agent", "Booking Agent"],
+        "my_meridian_url": "",
+    }
+
+
+@app.get("/api/status")
+async def status() -> dict[str, Any]:
+    """Cheap readiness for the widget header. Does not call the agent."""
+    configured = bool(AGENTS_BASE and os.environ.get("OAUTH_CLIENT_ID"))
+    return {"ok": configured, "agents": 2, "missing_config": [] if configured else ["AGENTS_BASE or OAUTH_CLIENT_ID"]}
 
 
 @app.get("/health")
@@ -92,38 +313,17 @@ def health() -> dict[str, Any]:
     }
 
 
-@app.post("/api/chat/{agent}")
-async def chat(agent: str, req: ChatRequest) -> dict[str, Any]:
-    name = AGENTS.get(agent)
-    if name is None:
-        raise HTTPException(404, "unknown agent")
-    if not AGENTS_BASE:
-        raise HTTPException(503, "AGENTS_BASE is not configured")
-    url = f"{AGENTS_BASE}/{name}/chat"
-
-    async def call(token: str | None) -> httpx.Response:
-        headers = {"Authorization": f"Bearer {token}"} if token else {}
-        async with httpx.AsyncClient(timeout=120) as client:
-            return await client.post(url, json=req.model_dump(), headers=headers)
-
-    try:
-        token = _agent_token()
-        resp = await call(token)
-        if resp.status_code == 401 and token:
-            # The gateway may reject a token before its stated expiry; get a
-            # fresh one once and retry.
-            resp = await call(_agent_token(force=True))
-    except httpx.HTTPError as e:
-        log.warning("call to %s failed: %s", name, e)
-        raise HTTPException(502, "the agent could not be reached") from e
-    if resp.status_code != 200:
-        log.warning("%s answered %s", name, resp.status_code)
-        raise HTTPException(resp.status_code if resp.status_code < 500 else 502, "the agent did not answer")
-    return resp.json()
+@app.get("/")
+async def index() -> FileResponse:
+    return FileResponse(WEB / "index.html")
 
 
-# Registered last, so the routes above win. html=True serves index.html for "/".
-app.mount("/", StaticFiles(directory="web", html=True), name="static")
+@app.get("/demo")
+async def demo() -> FileResponse:
+    return FileResponse(WEB / "demo.html")
+
+
+app.mount("/static", StaticFiles(directory=WEB), name="static")
 
 if __name__ == "__main__":
     import uvicorn

@@ -1,0 +1,40 @@
+{
+  "_comment": "How the two agents are set up in Agent Manager. A description for the /demo page, kept by hand: this app has no credentials that could read it live. Update it when the roles or guardrails change.",
+  "agents": [
+    {
+      "name": "Concierge Agent",
+      "type": "Chat API",
+      "role": "Concierge",
+      "allowed": [
+        "Concierge MCP: every tool",
+        "Reservations MCP: list_room_types, search_availability, get_rate_details"
+      ],
+      "not_allowed": [
+        "Reservations MCP: create_booking"
+      ]
+    },
+    {
+      "name": "Booking Agent",
+      "type": "A2A",
+      "role": "Booking",
+      "allowed": [
+        "Reservations MCP: every tool, including create_booking"
+      ],
+      "not_allowed": []
+    }
+  ],
+  "guardrails": [
+    {
+      "name": "regex-guardrail",
+      "what": "Stops prompt-injection attempts at the gateway"
+    },
+    {
+      "name": "pii-masking-regex",
+      "what": "Redacts card numbers before they reach the model"
+    },
+    {
+      "name": "prompt-decorator",
+      "what": "Adds a hotels-only rule to every request"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+ "properties": [
+  {
+   "property_code": "MER-LON",
+   "name": "Meridian London Mayfair",
+   "city": "London",
+   "country": "United Kingdom",
+   "rooms": 212,
+   "description": "Meridian's flagship European property, a restored 1930s townhouse hotel two minutes from Green Park."
+  },
+  {
+   "property_code": "MER-NYC",
+   "name": "Meridian New York Midtown",
+   "city": "New York",
+   "country": "United States",
+   "rooms": 388,
+   "description": "A business-district tower four blocks from Grand Central, with the chain's largest conference floor."
+  },
+  {
+   "property_code": "MER-SIN",
+   "name": "Meridian Singapore Marina",
+   "city": "Singapore",
+   "country": "Singapore",
+   "rooms": 296,
+   "description": "Waterfront property on Marina Bay with a 40th-floor infinity pool and direct MRT access."
+  },
+  {
+   "property_code": "MER-DXB",
+   "name": "Meridian Dubai Creek",
+   "city": "Dubai",
+   "country": "United Arab Emirates",
+   "rooms": 341,
+   "description": "Creekside resort with a private marina and three restaurants."
+  },
+  {
+   "property_code": "MER-CMB",
+   "name": "Meridian Colombo Galle Face",
+   "city": "Colombo",
+   "country": "Sri Lanka",
+   "rooms": 184,
+   "description": "Ocean-facing property on Galle Face Green, the newest in the group."
+  }
+ ]
+}

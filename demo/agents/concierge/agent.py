@@ -44,6 +44,7 @@ from langgraph.prebuilt import create_react_agent
 from openai import APIError, APIStatusError, RateLimitError
 from pydantic import BaseModel
 
+import activity
 from system_prompt import SYSTEM_PROMPT
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -91,17 +92,7 @@ _degraded_agents: dict[str, Any] | None = None
 _mcp_retry_at = 0.0
 MCP_DISCOVERY_RETRY_S = 30
 
-# What happened during the turn being answered, for the chat page to show under
-# the reply: each tool call and how it ended, and any hand-over to another
-# agent. Set per request in chat(); the tool wrappers append to it.
-_steps: contextvars.ContextVar[list[dict[str, Any]] | None] = contextvars.ContextVar("steps", default=None)
-
-
-def _record(step: dict[str, Any]) -> None:
-    steps = _steps.get()
-    if steps is not None:
-        steps.append(step)
-
+ACTOR = "Concierge Agent"
 
 # Where the Booking Agent is served, e.g.
 # https://default-default.agents.<domain>/booking-agent. It is an A2A agent:
@@ -120,6 +111,8 @@ MCP_PROXIES = [
     ("meridian_concierge", "MERIDIAN_CONCIERGE_URL"),
     ("meridian_reservations", "MERIDIAN_RESERVATIONS_URL"),
 ]
+# What each is called in Agent Manager, for the activity shown on the chat page.
+MCP_LABELS = {"meridian_concierge": "Concierge MCP", "meridian_reservations": "Reservations MCP"}
 
 
 def _configured_proxies() -> list[tuple[str, str]]:
@@ -208,6 +201,10 @@ class _AgentIDAuth(httpx.Auth):
                 # an access denial rather than an opaque crash.
             return self._token
 
+    def claims(self) -> dict[str, Any]:
+        """Who the current token is for and which scopes it carries."""
+        return activity.claims_summary(self._token)
+
     def sync_auth_flow(self, request):
         request.headers["Authorization"] = f"Bearer {self._current()}"
         response = yield request
@@ -225,9 +222,9 @@ class _AgentIDAuth(httpx.Auth):
             yield request
 
 
-def _governed(tool_: Any) -> Any:
+def _governed(tool_: Any, server: str, auth: "_AgentIDAuth") -> Any:
     """Wrap an MCP tool so its result and its refusals reach the model in a
-    form it can use.
+    form it can use, and so each call is recorded.
 
     Result as text. The MCP adapter returns a tool result as a list of content
     blocks ([{"type": "text", "text": ...}]). That is valid for the model, but
@@ -239,25 +236,37 @@ def _governed(tool_: Any) -> Any:
     gateway answers the call with 401/403. Left alone that surfaces as an
     exception and ends the turn. Returned to the model as a plain statement,
     it is something the agent can act on: it knows it was refused, and can
-    hand the request to an agent that is allowed.
-
-    Either way the outcome is recorded for the chat page."""
+    hand the request to an agent that is allowed."""
     inner = tool_.coroutine
     if inner is None:
         return tool_
     with_artifact = getattr(tool_, "response_format", "content") == "content_and_artifact"
 
     async def run(*args: Any, **kwargs: Any) -> Any:
+        started = time.perf_counter()
+        event = {
+            "actor": ACTOR,
+            "kind": "mcp",
+            "target": server,
+            "title": tool_.name,
+            "detail": {"arguments": kwargs, "identity": auth.claims()},
+        }
+
+        def done(status: str, http_status: int | None, **more: Any) -> None:
+            event.update(status=status, http_status=http_status, ms=round((time.perf_counter() - started) * 1000))
+            event["detail"].update(more)
+            activity.record(event)
+
         try:
             result = await inner(*args, **kwargs)
         except BaseException as e:  # anyio wraps the HTTP error in an exception group
             denied = _find_http_status_error(e)
             if denied is None or denied.response.status_code not in (401, 403):
-                _record({"kind": "tool", "name": tool_.name, "status": "error"})
+                done("error", denied.response.status_code if denied is not None else None, error=activity.preview(str(e), 200))
                 raise
             code = denied.response.status_code
             log.warning("tool %s refused by the gateway (HTTP %s)", tool_.name, code)
-            _record({"kind": "tool", "name": tool_.name, "status": "denied", "http_status": code})
+            done("denied", code, reason="The scopes on this agent's token do not cover this tool.")
             text = (
                 f"REFUSED: the gateway did not allow you to call {tool_.name} (HTTP {code}). "
                 "Your role does not include this tool. Do not retry it."
@@ -268,11 +277,29 @@ def _governed(tool_: Any) -> Any:
             content = "\n".join(
                 block.get("text", "") if isinstance(block, dict) else str(block) for block in content
             )
-        _record({"kind": "tool", "name": tool_.name, "status": "ok"})
+        done("ok", 200, result=activity.preview(content))
         return (content, *rest) if rest is not None else content
 
     tool_.coroutine = run
     return tool_
+
+
+def _find_events(node: Any) -> list[dict[str, Any]]:
+    """The activity another agent reported with its answer: a data part of the
+    form {"events": [...]} somewhere in the A2A task."""
+    if isinstance(node, dict):
+        if isinstance(node.get("events"), list):
+            return node["events"]
+        for value in node.values():
+            found = _find_events(value)
+            if found:
+                return found
+    elif isinstance(node, list):
+        for value in node:
+            found = _find_events(value)
+            if found:
+                return found
+    return []
 
 
 def _own_token() -> str | None:
@@ -336,8 +363,7 @@ async def ask_booking_agent(
     # The prompt says so too, but a model that has guessed it will be refused
     # sometimes skips the attempt, and then nothing shows that the refusal is
     # real. This makes the order a rule rather than a habit.
-    steps = _steps.get() or []
-    if not any(st.get("name") == "create_booking" and st.get("status") == "denied" for st in steps):
+    if not any(e.get("title") == "create_booking" and e.get("status") == "denied" for e in activity.current()):
         return (
             "Not yet: call create_booking yourself first. Hand the booking to the Booking Agent "
             "only if create_booking is refused."
@@ -348,10 +374,25 @@ async def ask_booking_agent(
         f"Book a room at {property_code}: room type {room_type}, check-in {check_in}, "
         f"{nights} night(s), {guests} guest(s), for {guest_name}, email {email}."
     )
+    started = time.perf_counter()
+    event: dict[str, Any] = {
+        "actor": ACTOR,
+        "kind": "a2a",
+        "target": BOOKING_AGENT_NAME,
+        "title": "SendMessage",
+        "detail": {"request": request, "endpoint": f"{BOOKING_AGENT_URL}/rpc" if BOOKING_AGENT_URL else None},
+    }
+
+    def done(status: str, http_status: int | None, **more: Any) -> None:
+        event.update(status=status, http_status=http_status, ms=round((time.perf_counter() - started) * 1000))
+        event["detail"].update(more)
+        activity.record(event)
+
     if not BOOKING_AGENT_URL:
-        _record({"kind": "a2a", "agent": BOOKING_AGENT_NAME, "status": "error"})
+        done("error", None, error="No Booking Agent address is configured.")
         return "There is no Booking Agent to hand this to."
     token = await asyncio.to_thread(_own_token)
+    event["detail"]["identity"] = activity.claims_summary(token)
     headers = {"Content-Type": "application/json", "A2A-Version": "1.0"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -367,18 +408,18 @@ async def ask_booking_agent(
             resp = await client.post(f"{BOOKING_AGENT_URL}/rpc", json=body, headers=headers)
     except httpx.HTTPError as e:
         log.warning("could not reach the Booking Agent: %s", e)
-        _record({"kind": "a2a", "agent": BOOKING_AGENT_NAME, "status": "error"})
+        done("error", None, error=activity.preview(str(e), 200))
         return "The Booking Agent could not be reached."
     if resp.status_code in (401, 403):
         log.warning("the Booking Agent's gateway refused this agent (HTTP %s)", resp.status_code)
-        _record({"kind": "a2a", "agent": BOOKING_AGENT_NAME, "status": "denied", "http_status": resp.status_code})
+        done("denied", resp.status_code, reason="The gateway did not accept this agent's token at the Booking Agent.")
         return f"REFUSED: you are not allowed to call the Booking Agent (HTTP {resp.status_code})."
     if resp.status_code != 200:
-        _record({"kind": "a2a", "agent": BOOKING_AGENT_NAME, "status": "error", "http_status": resp.status_code})
+        done("error", resp.status_code)
         return f"The Booking Agent did not answer (HTTP {resp.status_code})."
     payload = resp.json()
     if "error" in payload:
-        _record({"kind": "a2a", "agent": BOOKING_AGENT_NAME, "status": "error"})
+        done("error", 200, error=activity.preview(payload["error"], 200))
         return f"The Booking Agent returned an error: {json.dumps(payload['error'])[:300]}"
     result = payload.get("result") or {}
     task = result.get("task") or result
@@ -387,9 +428,11 @@ async def ask_booking_agent(
     # would only echo the request back.
     answer = {k: v for k, v in task.items() if k != "history"} if isinstance(task, dict) else task
     texts = list(dict.fromkeys(_a2a_texts(answer)))
-    done = state in ("TASK_STATE_COMPLETED", "completed")
-    _record({"kind": "a2a", "agent": BOOKING_AGENT_NAME, "status": "ok" if done else "error", "state": state})
-    return "\n".join(texts) or "The Booking Agent answered with no text."
+    reply = "\n".join(texts) or "The Booking Agent answered with no text."
+    completed = state in ("TASK_STATE_COMPLETED", "completed")
+    event["children"] = _find_events(answer)
+    done("ok" if completed else "error", 200, task_state=state, task_id=task.get("id") if isinstance(task, dict) else None, reply=activity.preview(reply))
+    return reply
 
 
 async def _get_mcp_tools() -> tuple[list[Any], bool]:
@@ -411,10 +454,9 @@ async def _get_mcp_tools() -> tuple[list[Any], bool]:
             # Each tool call opens its own MCP session through this connection
             # config, so the shared auth object is consulted (and refreshes the
             # token if needed) on every call, not just at discovery time.
-            client = MultiServerMCPClient(
-                {name: {"url": url, "transport": "streamable_http", "auth": _AgentIDAuth(url, *minted)}}
-            )
-            found = [_governed(t) for t in await client.get_tools()]
+            auth = _AgentIDAuth(url, *minted)
+            client = MultiServerMCPClient({name: {"url": url, "transport": "streamable_http", "auth": auth}})
+            found = [_governed(t, MCP_LABELS.get(name, name), auth) for t in await client.get_tools()]
             log.info("%s tools: %s", name, [t.name for t in found])
             tools += found
         except Exception as e:
@@ -596,7 +638,8 @@ class ChatResponse(BaseModel):
     # stopped it.
     guardrails: bool = True
     blocked: bool = False
-    # What the agent did to answer: tool calls and hand-overs, in order.
+    # What the agent did to answer, in order: model calls, tool calls and
+    # hand-overs to other agents. See activity.py for the shape of each.
     steps: list[dict[str, Any]] = []
 
 
@@ -689,8 +732,8 @@ async def chat(req: ChatRequest) -> ChatResponse:
             guarded = bool(req.context["guardrails"])
         blocked = False
         before_turn = history
-        steps: list[dict[str, Any]] = []
-        _steps.set(steps)
+        steps = activity.start()
+        route = "guarded" if guarded else "plain"
 
         history = history + [HumanMessage(content=req.message)]
 
@@ -704,6 +747,7 @@ async def chat(req: ChatRequest) -> ChatResponse:
                 config={
                     "configurable": {"thread_id": sid},
                     "metadata": {"session_id": sid},
+                    "callbacks": [activity.LLMTrace(ACTOR, route, steps)],
                 },
             )
             history = result["messages"]
