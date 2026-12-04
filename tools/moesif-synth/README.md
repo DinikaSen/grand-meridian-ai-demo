@@ -29,15 +29,17 @@ with no token (401) and tools refused by role (403).
 
 Each event copies what this gateway really sends. `captured-live-payload.ndjson`
 is a capture of real calls through all ten proxies, with header values and
-client address redacted. Three things differ on purpose:
+client address redacted. Two things differ on purpose:
 
-- **Cost.** No proxy has the `llm-cost` policy, so real events carry no cost.
-  Synthetic ones carry one worked out from list prices. Attach `llm-cost` to
-  the proxies if you want real traffic to match.
 - **Per-user LLM usage** on Support Copilot and Contact Center. The real
   proxies use an API key, which reports every caller as `anonymous`. The
   synthetic events name a member of staff so per-user dashboards work.
 - **Headers.** Synthetic events carry only a user-agent.
+
+Cost is the same on both. Every LLM proxy carries the `llm-cost` policy, and the
+generator prices tokens from the same figures as the gateway's pricing file. The
+capture was taken before the policy was added to the proxies, so its events show
+no cost; `llm-cost` on the provider alone does not reach the proxy's event.
 
 ## Running it
 

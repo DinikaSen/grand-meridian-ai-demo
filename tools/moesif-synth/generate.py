@@ -14,14 +14,9 @@ beside this script as captured-live-payload.ndjson. Field names, the
 `ai_context` block, the `error` block a guardrail or an auth policy produces,
 and the shape of an MCP session all come from there.
 
-Three deliberate departures from the capture, each for a dashboard that would
+Two deliberate departures from real traffic, each for a dashboard that would
 otherwise stay empty or a secret that should not travel:
 
-  * llmCost.  No proxy carries the llm-cost policy, so real events have no
-    cost. Synthetic ones carry a cost worked out from each model's list
-    price, because cost per model and per user is what an analytics demo is
-    usually asked for. Attach llm-cost to the proxies and real traffic will
-    match.
   * Per-user LLM calls on Support Copilot and the Contact Centre Assistant.
     Their real proxies use api-key-auth, which reports "anonymous". The demo
     wants per-agent usage on those two stories, so synthetic events carry a
@@ -76,8 +71,11 @@ MCP_PROTOCOL = "2025-11-25"
 GPT_MINI, GPT_4O = "gpt-4o-mini-2024-07-18", "gpt-4o-2024-08-06"
 HAIKU = "eu.anthropic.claude-haiku-4-5-20251001-v1:0"
 
-# USD per token (input, output), from the providers' list prices.
-PRICES = {GPT_MINI: (0.15e-6, 0.60e-6), GPT_4O: (2.50e-6, 10.0e-6), HAIKU: (1.00e-6, 5.00e-6)}
+# USD per token (input, output): the values in the gateway's own pricing file
+# (model_prices.json, read by the llm-cost policy), so synthetic and real costs
+# agree. Every LLM proxy carries llm-cost; the capture beside this script was
+# taken before that, which is why its events show no cost.
+PRICES = {GPT_MINI: (0.15e-6, 0.60e-6), GPT_4O: (2.50e-6, 10.0e-6), HAIKU: (1.10e-6, 5.50e-6)}
 
 APP_CONCIERGE = ("34549d98-d83e-46f2-b3a8-1638def72999", "Concierge Chat App")
 APP_MY_MERIDIAN = ("7842767d-c7f2-4a56-863a-40cda61b78d7", "My Meridian Loyalty App")
