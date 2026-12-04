@@ -268,9 +268,17 @@
   // AMP gateway domain (*.agents.<domain>), call the co-located agents same-origin
   // so the browser never triggers a CORS preflight. Locally, fall back to
   // the known local gateway address.
-  const GATEWAY_BASE = window.location.hostname.includes(".agents.")
-    ? window.location.origin
-    : "http://default-default.am-gateway.localhost:19080";
+  const GATEWAY_BASE = (() => {
+    // Same rule as widget.js: this page's own origin, unless ?agents=<base url>
+    // was given once (it is remembered) because the page is served elsewhere.
+    const LS_KEY = "meridianAgentsBase";
+    let q = null;
+    try { q = new URLSearchParams(window.location.search).get("agents"); } catch (_) {}
+    if (q === "reset") { try { localStorage.removeItem(LS_KEY); } catch (_) {} return window.location.origin; }
+    if (q) { try { new URL(q); localStorage.setItem(LS_KEY, q); return q.replace(/\/$/, ""); } catch (_) {} }
+    try { const st = localStorage.getItem(LS_KEY); if (st) { new URL(st); return st; } } catch (_) {}
+    return window.location.origin;
+  })();
 
   const AGENTS = {
     full:   { url: GATEWAY_BASE + "/concierge-booking/chat",  threadEl: document.getElementById("thread-full"),   sessionId: "compare-full-" + Math.random().toString(36).slice(2) },
