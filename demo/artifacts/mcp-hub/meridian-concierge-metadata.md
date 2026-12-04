@@ -9,7 +9,7 @@ below.
 | Name | `Meridian Concierge` |
 | Version | `v1.0` |
 | Type | `Mcp` |
-| Description | This MCP provides public information about Meridian Hotels properties: addresses, check-in times, amenities with opening hours, restaurants and bars, and the concierge desk's own local recommendations. Covers all five properties: London, New York, Singapore, Dubai and Colombo. No sign-in required. |
+| Description | This MCP provides public information about Meridian Hotels properties: addresses, check-in times, amenities with opening hours, restaurants and bars, and the concierge desk's own local recommendations. Covers all five properties, by property code: MER-LON (London), MER-NYC (New York), MER-SIN (Singapore), MER-DXB (Dubai), MER-CMB (Colombo). Requires sign-in: send an OAuth 2.0 bearer token issued by Meridian's identity provider (ThunderID). Transport: streamable HTTP. Any signed-in application or user may call every tool. |
 | Production URL | `https://meridian-ai-gateway.choreolabsdemos.com:8443/default/meridian-concierge/mcp` |
 | Sandbox URL | *(leave empty)* |
 | Tags | `hospitality, hotel-info, concierge, public` |
@@ -17,6 +17,8 @@ below.
 | Applicable subscription plans | Bronze, Silver, Gold |
 | Agent visibility | `VISIBLE` |
 | Technical owner | *(your choice)* |
+
+**Documentation to attach:** `meridian-concierge-getting-started.md` (this file is upload instructions and should not be attached to the entry).
 
 **Who it is for:** any agent or developer; the easy first one to try. Used by the Meridian chat agent.
 
