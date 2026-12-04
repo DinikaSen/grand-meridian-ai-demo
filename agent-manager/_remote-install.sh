@@ -62,4 +62,11 @@ if [[ "$MODE" == "dry-run" ]]; then
 else
   bash "$INSTALLER" --config /opt/amp/amp-config.env
   echo "$AMP_VERSION" > /opt/amp/INSTALLED_VERSION
+
+  # The installer's :443 listener forwards to each plane's own gateway through
+  # routes that set no timeout, so the gateway's default of 15 seconds applies
+  # to every deployed agent whatever the agent's own timeout says. An agent
+  # that calls tools and another agent in one turn takes longer than that.
+  kubectl patch httproute amp-frontproxy-dataplane -n openchoreo-control-plane --type=json \
+    -p '[{"op":"add","path":"/spec/rules/0/timeouts","value":{"request":"120s"}}]'
 fi
