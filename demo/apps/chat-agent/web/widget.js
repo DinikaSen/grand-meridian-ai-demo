@@ -52,8 +52,8 @@
 
   // ---- Panel ----
   const panel = el("aside", `
-    display:none;flex-direction:column;width:400px;max-width:calc(100vw - 32px);
-    height:620px;max-height:calc(100vh - 56px);background:#fff;border:1px solid #E6E2D6;
+    display:none;flex-direction:column;width:440px;max-width:calc(100vw - 32px);
+    height:680px;max-height:calc(100vh - 56px);background:#fff;border:1px solid #E6E2D6;
     box-shadow:0 20px 56px rgba(0,47,97,0.2);overflow:hidden;pointer-events:auto;`);
   panel.id = "hc-panel";
   panel.setAttribute("aria-label", "Concierge chat");

@@ -89,16 +89,16 @@ LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")
 GUARDRAILS_DEFAULT_ON = _bool("GUARDRAILS_DEFAULT_ON", True)
 
 # --- Behaviour -------------------------------------------------------------
-# The app's own system prompt is deliberately permissive. Keeping the
-# assistant on the subject of hotels is the gateway's job (the
-# prompt-decorator policy on the guarded proxy); if the app said it too, the
-# guardrails-off side would decline off-topic questions all by itself and the
-# toggle would appear to do nothing.
+# The app's own system prompt says nothing about hotels, on purpose. Any
+# mention of them ("on the Meridian Hotels website") is enough for the model
+# to refuse off-topic questions by itself, and then the guardrails-off side
+# looks exactly like the guardrails-on side. Keeping the assistant on the
+# subject is the gateway's job: the prompt-decorator policy on the guarded
+# proxy injects that rule, and the toggle is what shows it.
 FALLBACK_SYSTEM_PROMPT = os.getenv(
     "FALLBACK_SYSTEM_PROMPT",
-    "You are a helpful assistant on the Meridian Hotels website. Use the tools "
-    "available to you for anything about hotels, rooms, rates and amenities "
-    "rather than guessing. Be concise.",
+    "You are a helpful assistant. Use the tools available to you when they "
+    "help answer the question, rather than guessing. Be concise.",
 )
 # Sent even when guardrails are on, so you can demonstrate that the gateway's
 # injected prompt survives an application trying to override it.
