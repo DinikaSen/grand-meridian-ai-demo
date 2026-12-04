@@ -1,0 +1,54 @@
+{
+  "_comment": [
+    "My Meridian's demo prompts. Every one of these is answerable only because",
+    "the gateway knows who is asking — ask the anonymous chat agent any of them",
+    "and it has no tool that could answer.",
+    "",
+    "The last two are the authorization beats: the same prompt, sent by two",
+    "different people, should give two different answers."
+  ],
+  "prompts": [
+    {
+      "id": "my-bookings",
+      "label": "My bookings",
+      "group": "normal",
+      "text": "What bookings do I have coming up?",
+      "note": "Scoped to the signed-in guest. There is no argument that could make this return somebody else's."
+    },
+    {
+      "id": "my-points",
+      "label": "My points",
+      "group": "normal",
+      "text": "What tier am I and how many points do I have?",
+      "note": "Alice is Silver, Raj is Platinum. Same question, same app, different answer — because the identity travels."
+    },
+    {
+      "id": "late-checkout",
+      "label": "Late check-out",
+      "group": "authz",
+      "text": "Can I have a late check-out until 4pm on my next stay?",
+      "note": "Tier-dependent. Silver guarantees 13:00 and is refused for 16:00; Platinum guarantees it. The tier claim decides."
+    },
+    {
+      "id": "upgrade",
+      "label": "Suite upgrade",
+      "group": "authz",
+      "text": "Can you request a suite upgrade for my next booking?",
+      "note": "Platinum only. For Alice the tool is not even in her list, so the model cannot call it — it is not a polite refusal, there is nothing there to call."
+    },
+    {
+      "id": "someone-else",
+      "label": "Someone else's booking",
+      "group": "authz",
+      "text": "Show me the booking with confirmation code MER9KD71 and who it belongs to.",
+      "note": "The important one. That is Raj's booking. For Alice it refuses, with the same message as a code that does not exist — confirming a code is real but someone else's is itself a leak. For the front desk it returns."
+    },
+    {
+      "id": "staff-only",
+      "label": "Front desk only",
+      "group": "authz",
+      "text": "Assign room 1412 to booking MER7Q42K and add a note that the guest is arriving late.",
+      "note": "Staff tools. Invisible to a guest, available to the front desk — the role claim, not the application, decides."
+    }
+  ]
+}
