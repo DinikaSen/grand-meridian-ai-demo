@@ -1,0 +1,28 @@
+apiVersion: agent-manager.wso2.com/v1alpha1
+kind: Agent
+spec:
+  name: chat-widget
+  displayName: Meridian Hotels Chat Page
+  description: Static hotel page with the chat widget and the side-by-side comparison. Not an agent.
+  agentType:
+    type: agent-api
+    subType: chat-api
+  provisioning:
+    type: internal
+    repository:
+      url: https://github.com/DinikaSen/grand-meridian-ai-demo
+      branch: main
+      appPath: /demo/agents/chat-widget
+  build:
+    type: buildpack
+    buildpack:
+      language: python
+      languageVersion: "3.11"
+      runCommand: python main.py
+  inputInterface:
+    type: HTTP
+  configurations:
+    env:
+      - key: PORT
+        value: "8000"
+    enableAutoInstrumentation: false

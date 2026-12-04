@@ -1,0 +1,28 @@
+apiVersion: agent-manager.wso2.com/v1alpha1
+kind: Agent
+spec:
+  name: concierge-reader
+  displayName: Meridian Concierge (Reader)
+  description: Answers about Meridian Hotels, rooms and prices. Its role does not cover create_booking.
+  agentType:
+    type: agent-api
+    subType: chat-api
+  provisioning:
+    type: internal
+    repository:
+      url: https://github.com/DinikaSen/grand-meridian-ai-demo
+      branch: main
+      appPath: /demo/agents/concierge
+  build:
+    type: buildpack
+    buildpack:
+      language: python
+      languageVersion: "3.11"
+      runCommand: python main.py
+  inputInterface:
+    type: HTTP
+  configurations:
+    env:
+      - key: PORT
+        value: "8000"
+    enableAutoInstrumentation: false
