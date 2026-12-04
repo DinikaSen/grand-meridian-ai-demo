@@ -98,6 +98,10 @@ FALLBACK_SYSTEM_PROMPT = os.getenv(
 # injected prompt survives an application trying to override it.
 SEND_APP_SYSTEM_PROMPT = _bool("SEND_APP_SYSTEM_PROMPT", True)
 
+# Where the landing page's "Sign in" button goes: the signed-in sample app.
+# Unset hides the button rather than leaving a dead control on the page.
+MY_MERIDIAN_URL = _opt("MY_MERIDIAN_URL")
+
 PORT = int(os.getenv("PORT", "8080"))
 TLS_VERIFY = _bool("TLS_VERIFY", True)
 MAX_TOOL_ITERATIONS = int(os.getenv("MAX_TOOL_ITERATIONS", "6"))

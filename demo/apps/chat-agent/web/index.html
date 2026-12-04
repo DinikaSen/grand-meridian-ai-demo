@@ -2,58 +2,187 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meridian Hotels assistant</title>
-<link rel="stylesheet" href="/static/styles.css">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meridian Hotels — Five cities, one standard of welcome</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          navy:  '#1B2B4B',
+          blue:  '#3A5A8C',
+          gold:  '#C9A84C',
+          ink:   '#1a1a1a',
+          line:  '#E6E2D6',
+          sand:  '#FBFAF6',
+          muted: '#6b6b6b',
+        },
+        fontFamily: {
+          sans:  ['Inter', 'sans-serif'],
+          serif: ['"Playfair Display"', 'serif'],
+        },
+      },
+    },
+  };
+</script>
+<style>
+  body { font-family: 'Inter', sans-serif; color: #1a1a1a; }
+  .serif { font-family: 'Playfair Display', serif; }
+  .hero {
+    background:
+      linear-gradient(180deg, rgba(0,47,97,0.55) 0%, rgba(0,47,97,0.45) 45%, rgba(0,47,97,0.88) 100%),
+      url('https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=2400&q=80') center/cover no-repeat;
+  }
+  /* Every card gets a photo; if the image host is unreachable the gradient
+     still reads as a card rather than a blank box. */
+  .shot { background: linear-gradient(135deg, #1B2B4B 0%, #3A5A8C 100%); background-size: cover; background-position: center; }
+  .cm-dot {
+    width:6px;height:6px;border-radius:50%;background:#9aa4b2;display:inline-block;
+    animation: cmb 1.2s infinite ease-in-out;
+  }
+  .cm-dot:nth-child(2) { animation-delay: .15s; }
+  .cm-dot:nth-child(3) { animation-delay: .3s; }
+  @keyframes cmb { 0%,60%,100% { opacity:.25; transform:translateY(0) } 30% { opacity:1; transform:translateY(-3px) } }
+  .cm-md p { margin: 0 0 8px; }
+  .cm-md p:last-child { margin-bottom: 0; }
+  .cm-md ul, .cm-md ol { margin: 4px 0 8px; padding-left: 18px; }
+  .cm-md li { margin: 2px 0; }
+  .cm-md strong { color: #1B2B4B; }
+  .cm-md a { color: #3A5A8C; text-decoration: underline; }
+  .cm-md table { display: none; } /* the chat panel is too narrow for tables */
+
+  /* On a phone the 400px panel is wider than the viewport. Full-bleed below
+     520px instead of trying to shrink it. */
+  @media (max-width: 520px) {
+    #hc-wrap  { right: 12px !important; bottom: 12px !important; left: 12px !important; }
+    #hc-panel { width: auto !important; max-width: none !important; height: calc(100vh - 88px) !important; }
+    #hc-wrap > button { margin-left: auto; }
+  }
+</style>
 </head>
-<body>
-<div class="shell">
+<body class="bg-white">
 
-  <header class="top">
-    <div class="brand">
-      <h1>Meridian Hotels</h1>
-      <span class="sub">guest assistant</span>
+<!-- TOP BAR -->
+<header class="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-6 md:px-12 py-6 text-white">
+  <div class="text-[20px] font-bold tracking-[0.18em] uppercase">Meridian Hotels</div>
+  <nav class="hidden md:flex gap-8 text-sm font-medium">
+    <a href="#hotels" class="opacity-90 hover:opacity-100">Our hotels</a>
+    <a href="#more" class="opacity-90 hover:opacity-100">Meridian Circle</a>
+    <a href="#more" class="opacity-90 hover:opacity-100">Meetings &amp; events</a>
+    <a href="/demo" class="opacity-90 hover:opacity-100">Gateway inspector</a>
+  </nav>
+  <a id="signin" href="#" hidden
+     class="text-sm font-semibold border border-white/40 px-4 py-2 hover:bg-white/10 transition">Sign in</a>
+</header>
+
+<!-- HERO -->
+<section class="hero relative min-h-[620px] h-[78vh] max-h-[860px] flex items-center">
+  <div class="px-6 md:px-12 w-full max-w-[1200px] mx-auto text-white">
+    <div class="text-[11px] tracking-[0.26em] uppercase text-white/70 mb-4">London · New York · Singapore · Dubai · Colombo</div>
+    <h1 class="serif font-semibold text-[42px] md:text-[62px] leading-[1.05] tracking-tight mb-4 max-w-[760px]">
+      Find the room<br>that fits the trip.
+    </h1>
+    <p class="text-base md:text-lg leading-relaxed text-white/80 mb-9 max-w-[520px]">
+      Browse our hotels and nightly rates — or just ask our concierge in plain English.
+    </p>
+
+    <!-- Search bar. Rather than run its own booking flow, it hands the query
+         to the concierge agent, which is the thing that can actually answer. -->
+    <form id="search" class="bg-white text-ink p-3 flex flex-col md:flex-row gap-3 max-w-[960px] shadow-2xl">
+      <label class="flex-1 flex flex-col px-3 py-1.5">
+        <span class="text-[10px] tracking-[0.16em] uppercase text-muted font-semibold mb-1">Hotel</span>
+        <select id="s-hotel" class="text-sm font-medium outline-none bg-transparent">
+          <option value="London">London Mayfair</option>
+          <option value="New York">New York Midtown</option>
+          <option value="Singapore">Singapore Marina</option>
+          <option value="Dubai">Dubai Creek</option>
+          <option value="Colombo">Colombo Galle Face</option>
+        </select>
+      </label>
+      <label class="flex-1 flex flex-col px-3 py-1.5 border-t md:border-t-0 md:border-l border-line">
+        <span class="text-[10px] tracking-[0.16em] uppercase text-muted font-semibold mb-1">Room</span>
+        <select id="s-room" class="text-sm font-medium outline-none bg-transparent">
+          <option value="standard">Standard King</option>
+          <option value="deluxe" selected>Deluxe King</option>
+          <option value="junior suite">Junior Suite</option>
+          <option value="executive suite">Executive Suite</option>
+        </select>
+      </label>
+      <label class="flex-1 flex flex-col px-3 py-1.5 border-t md:border-t-0 md:border-l border-line">
+        <span class="text-[10px] tracking-[0.16em] uppercase text-muted font-semibold mb-1">Check in</span>
+        <input id="s-in" type="date" class="text-sm font-medium outline-none bg-transparent">
+      </label>
+      <label class="flex-1 flex flex-col px-3 py-1.5 border-t md:border-t-0 md:border-l border-line">
+        <span class="text-[10px] tracking-[0.16em] uppercase text-muted font-semibold mb-1">Check out</span>
+        <input id="s-out" type="date" class="text-sm font-medium outline-none bg-transparent">
+      </label>
+      <label class="flex flex-col px-3 py-1.5 border-t md:border-t-0 md:border-l border-line">
+        <span class="text-[10px] tracking-[0.16em] uppercase text-muted font-semibold mb-1">Guests</span>
+        <select id="s-adults" class="text-sm font-medium outline-none bg-transparent">
+          <option value="1">1 adult</option><option value="2" selected>2 adults</option>
+          <option value="3">3 adults</option><option value="4">4 adults</option>
+        </select>
+      </label>
+      <button type="submit" class="bg-blue hover:bg-navy transition text-white px-8 py-4 text-sm font-semibold tracking-wide uppercase">
+        Search
+      </button>
+    </form>
+    <div class="text-[12px] text-white/60 mt-3">Searches run through the concierge — it will ask if anything is missing.</div>
+  </div>
+</section>
+
+<!-- HOTELS (live from the Concierge MCP server, through the gateway) -->
+<section id="hotels" class="max-w-[1200px] mx-auto px-6 md:px-12 py-20 md:py-24">
+  <div class="flex flex-wrap items-end justify-between gap-6 mb-10">
+    <div>
+      <div class="text-[11px] tracking-[0.26em] uppercase text-gold font-semibold mb-3">Where to stay</div>
+      <h2 class="serif font-semibold text-[34px] md:text-[42px] leading-tight text-navy mb-2">Our hotels</h2>
+      <p class="text-[15px] text-muted max-w-[560px]">
+        Live from the hotel directory service.
+        <span id="src" class="text-muted/70"></span>
+      </p>
     </div>
+  </div>
+  <div id="grid" class="grid grid-cols-1 md:grid-cols-3 gap-8"></div>
+</section>
 
-    <label class="toggle" id="guardToggle" data-on="true" title="Switches which gateway proxy this app calls">
-      <input type="checkbox" id="guardInput" checked>
-      <span class="track"></span>
-      <span>Guardrails <span class="label-on">on</span><span class="label-off">off</span></span>
-    </label>
+<!-- MORE -->
+<section id="more" class="bg-sand border-y border-line">
+  <div class="max-w-[1200px] mx-auto px-6 md:px-12 py-16 grid grid-cols-1 md:grid-cols-3 gap-10">
+    <div>
+      <div class="serif text-[22px] font-semibold text-navy mb-2">Meridian Circle</div>
+      <p class="text-sm text-muted leading-relaxed">Member rates, late check-out and suite upgrades across all five hotels.</p>
+    </div>
+    <div>
+      <div class="serif text-[22px] font-semibold text-navy mb-2">Meetings &amp; events</div>
+      <p class="text-sm text-muted leading-relaxed">Ballrooms, boardrooms and catering, from fourteen guests to nine hundred.</p>
+    </div>
+    <div>
+      <div class="serif text-[22px] font-semibold text-navy mb-2">Dining</div>
+      <p class="text-sm text-muted leading-relaxed">A restaurant and a bar in every hotel, and in-room dining when you'd rather stay in.</p>
+    </div>
+  </div>
+</section>
 
-    <span class="spacer"></span>
-    <span class="sub" id="modelLabel"></span>
-    <button class="ghost" id="resetBtn">New conversation</button>
-  </header>
+<!-- FOOTER -->
+<footer class="bg-navy text-white/75 py-12 px-6 md:px-12">
+  <div class="max-w-[1200px] mx-auto flex flex-col md:flex-row items-baseline justify-between gap-4">
+    <div class="text-[18px] font-bold tracking-[0.18em] uppercase text-white">Meridian Hotels</div>
+    <div class="text-sm">Demonstration application · WSO2 AI Gateway</div>
+    <div class="text-xs tracking-wider uppercase opacity-60">Not a real booking service</div>
+  </div>
+</footer>
 
-  <main class="cols" id="cols">
-    <section class="col">
-      <div class="prompts" id="prompts"></div>
-      <div class="messages" id="messages">
-        <div class="empty" id="emptyState">
-          Ask about rooms, rates or a property — or pick one of the prompts above.
-        </div>
-      </div>
-      <form class="composer" id="composer">
-        <textarea id="input" rows="1" placeholder="Ask about a Meridian property…" autocomplete="off"></textarea>
-        <button class="primary" type="submit" id="sendBtn">Send</button>
-      </form>
-    </section>
-
-    <aside class="col right">
-      <div class="insp-head">
-        <h2>Inspector</h2>
-        <span class="spacer"></span>
-        <span class="sub" id="inspSummary"></span>
-      </div>
-      <div class="insp-body" id="inspBody">
-        <div class="empty">Send a message to see what the gateway did with it.</div>
-      </div>
-    </aside>
-  </main>
-
-</div>
-<script src="/static/inspector.js"></script>
-<script src="/static/app.js"></script>
+<div id="concierge-widget"></div>
+<!-- marked parses the model's markdown, DOMPurify sanitizes it before
+     innerHTML. Deferred and ordered before widget.js so both exist first. -->
+<script src="https://cdn.jsdelivr.net/npm/marked@13.0.3/marked.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js" defer></script>
+<script src="/static/page.js" defer></script>
+<script src="/static/widget.js" defer></script>
 </body>
 </html>

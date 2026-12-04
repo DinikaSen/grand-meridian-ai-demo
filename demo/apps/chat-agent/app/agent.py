@@ -111,6 +111,10 @@ async def run_turn(
                 # send whoever is demoing looking in the wrong place.
                 reply = "I can't reach the assistant service at the moment."
 
+            # Recorded so the presenter view can rebuild the thread when it
+            # resumes a session started in the landing page's widget.
+            trace["reply"] = reply
+
             # History is left untouched. A refused turn should not poison the
             # next one with a dangling user message the model never answered.
             return reply, history, trace

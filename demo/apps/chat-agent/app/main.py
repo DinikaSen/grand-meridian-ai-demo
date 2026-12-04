@@ -53,7 +53,7 @@ async def no_cache_ui(request, call_next):
     the code producing it is gone. ETags still allow a 304.
     """
     response = await call_next(request)
-    if request.url.path.startswith("/static") or request.url.path in ("/", "/inspector"):
+    if request.url.path.startswith("/static") or request.url.path in ("/", "/demo", "/inspector"):
         response.headers["Cache-Control"] = "no-cache, must-revalidate"
     return response
 
@@ -173,6 +173,59 @@ async def ui_config() -> dict[str, Any]:
         "mcp_servers": list(config.mcp_servers().keys()),
         "llm_guarded": config.LLM_BASE_URL_GUARDED,
         "llm_unguarded": config.LLM_BASE_URL_UNGUARDED,
+        "my_meridian_url": config.MY_MERIDIAN_URL,
+    }
+
+
+# --------------------------------------------------------------------------
+# Landing page data
+# --------------------------------------------------------------------------
+
+_properties_cache: tuple[float, list[dict[str, Any]]] | None = None
+PROPERTIES_TTL_SECONDS = 300
+
+
+@app.get("/api/properties")
+async def properties() -> dict[str, Any]:
+    """The hotel grid on the landing page, live from the Concierge MCP proxy.
+
+    Fetched through the gateway like every other tool call, so the page itself
+    is evidence the MCP path works. Cached briefly: a landing page should not
+    cost a gateway round trip on every refresh.
+    """
+    global _properties_cache
+    import time as _time
+
+    if _properties_cache and _time.time() - _properties_cache[0] < PROPERTIES_TTL_SECONDS:
+        return {"properties": _properties_cache[1], "cached": True}
+
+    text, detail = await mcp_client.call_tool("list_properties", {})
+    if detail.get("error"):
+        return {"properties": [], "error": "The hotel directory is unavailable right now."}
+    try:
+        items = json.loads(text).get("properties", [])
+    except (json.JSONDecodeError, AttributeError):
+        return {"properties": [], "error": "The hotel directory returned something unexpected."}
+
+    if items:
+        _properties_cache = (_time.time(), items)
+    return {"properties": items, "cached": False}
+
+
+@app.get("/api/status")
+async def status() -> dict[str, Any]:
+    """Cheap readiness for the widget header.
+
+    Deliberately not /diag: that runs a real completion through each LLM
+    proxy, and a page load should not spend tokens.
+    """
+    tools = await mcp_client.list_tools()
+    return {
+        "ok": not config.missing(),
+        "missing_config": config.missing(),
+        "tools": len(tools),
+        "mcp_unreachable": sorted(mcp_client.server_errors().keys()),
+        "toggle_available": config.toggle_available(),
     }
 
 
@@ -262,7 +315,13 @@ async def index() -> FileResponse:
     return FileResponse(WEB_DIR / "index.html")
 
 
+@app.get("/demo")
+async def demo() -> FileResponse:
+    """The presenter view: the guest's chat beside what the gateway did."""
+    return FileResponse(WEB_DIR / "demo.html")
+
+
 @app.get("/inspector")
 async def inspector() -> FileResponse:
-    """The inspector on its own, for when it is the thing being shown."""
+    """The inspector on its own, for a second screen."""
     return FileResponse(WEB_DIR / "inspector.html")

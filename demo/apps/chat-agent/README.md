@@ -54,10 +54,19 @@ prompt both ways and fails if an outcome changed. A guardrail that quietly
 stops firing between a rehearsal and a demo is the worst failure this demo
 has, and it is invisible without checking.
 
-## The inspector
+## Pages
 
-A panel beside the chat, and standalone at `/inspector` for a second screen.
-Same renderer either way.
+| Path | What it is |
+|---|---|
+| `/` | The Meridian Hotels landing page. The hotel grid is live from the Concierge MCP proxy; the search bar and the cards hand their question to the floating concierge widget. `/?chat=1` opens the widget on load. |
+| `/demo` | The presenter view: the guest's chat on the left, what the gateway did on the right. |
+| `/inspector` | The inspector alone, following one session, for a second screen. |
+
+The widget carries the guardrail switch and the canned prompts, and its
+**Inspect at the gateway** link opens `/demo` on the same conversation, so
+a turn sent from the landing page can be examined without resending it.
+
+## The inspector
 
 It shows, per turn: which proxy was called, the request body as sent, the
 status and selected response headers, token usage and latency, every tool
