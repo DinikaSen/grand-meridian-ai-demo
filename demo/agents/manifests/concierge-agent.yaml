@@ -1,0 +1,31 @@
+apiVersion: agent-manager.wso2.com/v1alpha1
+kind: Agent
+spec:
+  name: concierge-agent
+  displayName: Concierge Agent
+  description: The guest-facing concierge. Answers about Meridian Hotels, rooms and prices. Its role does not cover booking, so it hands bookings to the Booking Agent over A2A.
+  agentType:
+    type: agent-api
+    subType: chat-api
+  provisioning:
+    type: internal
+    repository:
+      url: https://github.com/DinikaSen/grand-meridian-ai-demo
+      branch: main
+      appPath: /demo/agents/concierge
+  build:
+    type: buildpack
+    buildpack:
+      language: python
+      languageVersion: "3.11"
+      runCommand: python main.py
+  inputInterface:
+    type: HTTP
+  configurations:
+    env:
+      - key: PORT
+        value: "8000"
+      - key: BOOKING_AGENT_URL
+        value: "https://default-default.agents.meridian-amp.choreolabsdemos.com/booking-agent"
+    # The agent initialises tracing itself (tracing.py).
+    enableAutoInstrumentation: false

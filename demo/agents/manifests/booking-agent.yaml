@@ -1,0 +1,30 @@
+apiVersion: agent-manager.wso2.com/v1alpha1
+kind: Agent
+spec:
+  name: booking-agent
+  displayName: Booking Agent
+  description: Creates room bookings on behalf of other agents. An A2A agent, not guest-facing. Its role covers the Reservations MCP server's booking tool.
+  agentType:
+    type: agent-api
+    subType: a2a-agent
+  provisioning:
+    type: internal
+    repository:
+      url: https://github.com/DinikaSen/grand-meridian-ai-demo
+      branch: main
+      appPath: /demo/agents/booking
+  build:
+    type: buildpack
+    buildpack:
+      language: python
+      languageVersion: "3.11"
+      runCommand: python main.py
+  inputInterface:
+    type: HTTP
+    port: 8000
+  configurations:
+    env:
+      - key: PORT
+        value: "8000"
+    # The agent initialises tracing itself (tracing.py).
+    enableAutoInstrumentation: false
