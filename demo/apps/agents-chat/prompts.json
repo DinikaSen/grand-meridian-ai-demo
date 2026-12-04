@@ -13,25 +13,11 @@
       "note": "The baseline. The Concierge Agent calls search_availability on the Reservations MCP with its own identity; its Concierge role covers that tool."
     },
     {
-      "id": "concierge",
-      "label": "Ask the concierge",
-      "group": "normal",
-      "text": "I'm staying at your Singapore hotel. What's worth eating nearby, and what time does the pool close?",
-      "note": "Two tools on the Concierge MCP in one turn. Good for showing several calls in the activity panel."
-    },
-    {
       "id": "book",
       "label": "Book a room",
       "group": "a2a",
       "text": "Please book a Deluxe King at Meridian London Mayfair for 2 nights from 13 April 2027 for Alex Rivera, alex.rivera@example.com.",
       "note": "The hand-over. The Concierge Agent calls create_booking and the gateway refuses it (403): its role does not cover that tool. It then hands the booking to the Booking Agent over A2A, which holds the Booking role and makes it. Open the rows in the activity panel to see the scopes on each agent's token."
-    },
-    {
-      "id": "book-follow",
-      "label": "\u2026then: book it",
-      "group": "a2a",
-      "text": "Yes, please book it for Alex Rivera, alex.rivera@example.com.",
-      "note": "Use after 'Check availability': the same hand-over, with the details taken from the conversation."
     },
     {
       "id": "offtopic",
