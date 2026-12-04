@@ -40,7 +40,7 @@ Tools that take a `property_code` expect one of:
 | `MER-LON` | Meridian London Mayfair |
 | `MER-NYC` | Meridian New York Midtown |
 | `MER-SIN` | Meridian Singapore Marina |
-| `MER-DXB` | Meridian Dubai |
+| `MER-DXB` | Meridian Dubai Creek |
 | `MER-CMB` | Meridian Colombo Galle Face |
 
 ## Try asking
