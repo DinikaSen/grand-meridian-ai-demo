@@ -67,3 +67,7 @@ Proxy IDs, names and applications are written into the `CONFIGURE` block at
 the top of `generate.py`. Recreating a proxy gives it a new ID; update the
 block or Moesif will show the synthetic traffic under a proxy that no longer
 exists.
+
+The Support Copilot OpenAI Proxy was recreated on 4 December 2026, after the
+backfill. Its history before that date sits in Moesif under the old proxy ID;
+group charts by proxy name, not ID, and the two join up.

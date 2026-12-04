@@ -104,7 +104,7 @@ LLM = {
         "shape": (1700, 90, 1150), "guardrail_rate": 0.0,
     },
     "copilot_openai": {
-        "apiId": "01a23e69-4166-7963-b84d-01a14704eb9c", "apiName": "Support Copilot OpenAI Proxy",
+        "apiId": "01a2403b-b41f-7f0f-800e-0e5e9563eb11", "apiName": "Support Copilot OpenAI Proxy",
         "apiContext": "/default/support-copilot-openai-proxy", "vendor": "openai", "provider": "openai",
         "models": [(GPT_MINI, 4), (GPT_4O, 1)], "app": APP_COPILOT, "users": "support",
         "shape": (620, 180, 1400), "guardrail_rate": 0.0,
