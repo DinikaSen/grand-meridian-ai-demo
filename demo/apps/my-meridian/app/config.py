@@ -89,6 +89,17 @@ GATEWAY_CONTROLLER_PASSWORD = _opt("GATEWAY_CONTROLLER_PASSWORD")
 # The public hotel site, for the "Meridian Hotels" link back from this app.
 HOTEL_SITE_URL = _opt("HOTEL_SITE_URL")
 
+# For someone signed in with the front-desk role. The guest prompt tells the
+# model it serves a member looking at their own stays, and with that prompt it
+# refused a staff user's legitimate look-up before even trying the tool.
+STAFF_SYSTEM_PROMPT = os.getenv(
+    "STAFF_SYSTEM_PROMPT",
+    "You are the Meridian Hotels front desk assistant, working for a signed-in member of "
+    "hotel staff. Use the tools to look up any guest's booking by confirmation code, assign "
+    "rooms, approve upgrades and add notes. Never invent a booking or a guest; if a tool "
+    "does not return it, say so. Be concise.",
+)
+
 # --- App ------------------------------------------------------------------
 PORT = int(os.getenv("PORT", "8081"))
 # Signs the session cookie. Generated per process when unset, which means

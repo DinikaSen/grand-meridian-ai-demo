@@ -47,7 +47,10 @@ async def run_turn(sess: dict[str, Any], user_message: str) -> tuple[str, dict[s
     history = sess.setdefault("history", [])
     messages = list(history)
     if not any(m.get("role") == "system" for m in messages):
-        messages.insert(0, {"role": "system", "content": config.SYSTEM_PROMPT})
+        roles = " ".join(sess.get("roles") or []).lower()
+        staff = "front" in roles or "staff" in roles
+        messages.insert(0, {"role": "system",
+                            "content": config.STAFF_SYSTEM_PROMPT if staff else config.SYSTEM_PROMPT})
     messages.append({"role": "user", "content": user_message})
 
     tools, tool_error = await mcp_client.list_tools(sess)

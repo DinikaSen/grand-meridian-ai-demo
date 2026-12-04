@@ -90,8 +90,15 @@ function toolsBlock(t) {
   if (!calls.length) return "";
   const tot = totalsOf(t);
   const lines = calls.map((c) => {
-    const failed = c.error || c.is_error;
+    const failed = c.error || c.is_error || c.denied;
     const size = c.chars != null ? c.chars : (c.result_preview || "").length;
+    /* A refusal by the gateway's authorization policy is the policy working,
+       not a fault, so it is named as such. */
+    if (c.denied) {
+      return `<div><span class="srv">${esc(c.server || "mcp")}</span>
+        <strong class="bad">${esc(c.tool)}</strong>(${esc(truncate(JSON.stringify(c.arguments || {}), 110))})
+        <span class="bad">→ DENIED at the gateway · HTTP ${esc(c.status)} · ${esc(c.ms)} ms</span></div>`;
+    }
     return `<div><span class="srv">${esc(c.server || "mcp")}</span>
       <strong class="${failed ? "bad" : ""}">${esc(c.tool)}</strong>(${esc(truncate(JSON.stringify(c.arguments || {}), 110))})
       <span class="${failed ? "bad" : "dim"}">→ ${failed ? "FAILED" : size.toLocaleString() + " chars"} · ${esc(c.ms)} ms</span></div>`;

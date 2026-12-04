@@ -31,14 +31,41 @@ log = logging.getLogger("mymeridian.mcp")
 TOOL_CACHE_TTL_SECONDS = 120
 
 
+def _recorder(record: list[tuple[int, str]] | None):
+    """An httpx2 response hook that notes any refusal the gateway sends.
+
+    The MCP SDK turns every non-2xx into the same "Server returned an error
+    response", which hides the one fact that matters here: a 403 from the
+    gateway's mcp-authz policy is the policy doing its job, not an outage.
+    """
+
+    async def on_response(response) -> None:
+        if record is not None and response.status_code >= 400:
+            await response.aread()
+            record.append((response.status_code, response.text[:300]))
+
+    return on_response
+
+
+def _refusal(record: list[tuple[int, str]]) -> tuple[int, str] | None:
+    """The gateway's 401/403 for this call, if that is what happened."""
+    for status, body in reversed(record):
+        if status in (401, 403):
+            return status, body
+    return None
+
+
 @contextlib.asynccontextmanager
-async def session(access_token: str) -> AsyncIterator[ClientSession]:
+async def session(
+    access_token: str, record: list[tuple[int, str]] | None = None
+) -> AsyncIterator[ClientSession]:
     """An MCP session carrying one guest's token."""
     if not config.MCP_STAY_URL:
         raise RuntimeError("MCP_STAY_URL is not set")
 
     async with httpx2.AsyncClient(
         headers={"Authorization": f"Bearer {access_token}"},
+        event_hooks={"response": [_recorder(record)]},
         verify=config.TLS_VERIFY,
         timeout=httpx2.Timeout(config.HTTP_TIMEOUT, read=300.0),
     ) as http_client:
@@ -91,11 +118,34 @@ async def call_tool(
 ) -> tuple[str, dict[str, Any]]:
     """Call a tool as this guest. Returns (text, trace detail)."""
     started = time.perf_counter()
+    record: list[tuple[int, str]] = []
     try:
-        async with session(sess["access_token"]) as s:
+        async with session(sess["access_token"], record) as s:
             result = await s.call_tool(name, arguments)
     except Exception as exc:
         elapsed = (time.perf_counter() - started) * 1000
+        refused = _refusal(record)
+        if refused:
+            status, body = refused
+            log.info("tool %s refused for %s by the gateway (%s)", name, sess["subject"], status)
+            message = (
+                "This action is not available on your account."
+                if status == 403
+                else "Your sign-in is no longer valid. Please sign in again."
+            )
+            return (
+                json.dumps({"error": message, "denied_by": "gateway", "status": status}),
+                {
+                    "server": "stay",
+                    "tool": name,
+                    "arguments": arguments,
+                    "as_user": sess["subject"],
+                    "ms": round(elapsed, 1),
+                    "denied": True,
+                    "status": status,
+                    "gateway_message": body,
+                },
+            )
         log.error("tool %s failed for %s: %s", name, sess["subject"], exc)
         return (
             json.dumps({"error": "That service could not be reached."}),

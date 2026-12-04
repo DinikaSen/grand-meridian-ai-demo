@@ -41,8 +41,34 @@ _routes: dict[str, tuple[str, str]] = {}
 _server_errors: dict[str, str] = {}
 
 
+def _recorder(record: list[tuple[int, str]] | None):
+    """An httpx2 response hook that notes any refusal the gateway sends.
+
+    The MCP SDK turns every non-2xx into the same "Server returned an error
+    response", which hides the one fact that matters here: a 403 from the
+    gateway's mcp-authz policy is the policy doing its job, not an outage.
+    """
+
+    async def on_response(response) -> None:
+        if record is not None and response.status_code >= 400:
+            await response.aread()
+            record.append((response.status_code, response.text[:300]))
+
+    return on_response
+
+
+def _refusal(record: list[tuple[int, str]]) -> tuple[int, str] | None:
+    """The gateway's 401/403 for this call, if that is what happened."""
+    for status, body in reversed(record):
+        if status in (401, 403):
+            return status, body
+    return None
+
+
 @contextlib.asynccontextmanager
-async def session(url: str, force_refresh: bool = False) -> AsyncIterator[ClientSession]:
+async def session(
+    url: str, force_refresh: bool = False, record: list[tuple[int, str]] | None = None
+) -> AsyncIterator[ClientSession]:
     """Open an initialised MCP session against one gateway proxy."""
     # The bearer token is only sent when an OAuth client is configured.
     # Before `mcp-auth` is attached to a proxy the gateway accepts anonymous
@@ -65,6 +91,7 @@ async def session(url: str, force_refresh: bool = False) -> AsyncIterator[Client
     # response stream open.
     async with httpx2.AsyncClient(
         headers=headers,
+        event_hooks={"response": [_recorder(record)]},
         verify=config.TLS_VERIFY,
         timeout=httpx2.Timeout(config.HTTP_TIMEOUT, read=300.0),
     ) as http_client:
@@ -96,7 +123,7 @@ def _is_auth_error(exc: BaseException, _depth: int = 0) -> bool:
     return False
 
 
-async def _with_retry(url: str, fn):
+async def _with_retry(url: str, fn, record: list[tuple[int, str]] | None = None):
     """Run fn(session) against url, retrying once with a fresh token on 401/403.
 
     Covers a token revoked or a key manager rotated mid-demo, and costs
@@ -104,7 +131,7 @@ async def _with_retry(url: str, fn):
     """
     for attempt in (0, 1):
         try:
-            async with session(url, force_refresh=bool(attempt)) as s:
+            async with session(url, force_refresh=bool(attempt), record=record) as s:
                 return await fn(s)
         except Exception as exc:
             if attempt == 0 and config.oauth_configured() and _is_auth_error(exc):
@@ -200,10 +227,29 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> tuple[str, dict[str
     url = config.mcp_servers()[label]
     started = time.perf_counter()
 
+    record: list[tuple[int, str]] = []
     try:
-        result = await _with_retry(url, lambda s: s.call_tool(real_name, arguments))
+        result = await _with_retry(url, lambda s: s.call_tool(real_name, arguments), record)
     except Exception as exc:
         elapsed = (time.perf_counter() - started) * 1000
+        refused = _refusal(record)
+        if refused and refused[0] == 403:
+            # The gateway's mcp-authz policy refused this tool for this caller:
+            # the app's own identity may search but not, say, create a booking.
+            log.info("tool %s refused by the gateway (403)", name)
+            return (
+                json.dumps({"error": "This action needs a signed-in guest. It is not available to the public assistant.",
+                            "denied_by": "gateway", "status": 403}),
+                {
+                    "server": label,
+                    "tool": real_name,
+                    "arguments": arguments,
+                    "ms": round(elapsed, 1),
+                    "denied": True,
+                    "status": 403,
+                    "gateway_message": refused[1],
+                },
+            )
         log.error("tool %s failed: %s", name, exc)
         # The model gets a usable error rather than the turn dying, so it can
         # tell the guest something instead of the UI showing a stack trace.
