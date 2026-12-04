@@ -83,8 +83,36 @@ def _security(port: int) -> TransportSecuritySettings:
     )
 
 
+# Which web origins may call these servers is the gateway's decision, made by
+# the `cors` policy on each MCP proxy. The MCP SDK also checks the Origin
+# header itself, against an exact list with no wildcard, so a browser call
+# that the gateway had already allowed came back "403 Invalid Origin header".
+#
+# With this on (the default) the Origin header is dropped before the SDK sees
+# it, leaving the gateway as the one place origins are decided. The SDK's Host
+# check still runs. That is safe only because nothing but the gateway can
+# reach these ports; set it to false if they are ever exposed directly.
+ORIGIN_DECIDED_BY_GATEWAY = os.environ.get("ORIGIN_DECIDED_BY_GATEWAY", "true").lower() in (
+    "1", "true", "yes",
+)
+
+
+def _without_origin(app):
+    """ASGI wrapper that removes the Origin header from HTTP requests."""
+
+    async def wrapped(scope, receive, send):
+        if scope["type"] == "http":
+            scope = dict(scope)
+            scope["headers"] = [(k, v) for k, v in scope["headers"] if k.lower() != b"origin"]
+        await app(scope, receive, send)
+
+    return wrapped
+
+
 async def _serve(name: str, server, port: int) -> None:
     app = server.streamable_http_app(host=BIND, transport_security=_security(port))
+    if ORIGIN_DECIDED_BY_GATEWAY:
+        app = _without_origin(app)
     config = uvicorn.Config(
         app,
         host=BIND,

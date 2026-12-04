@@ -95,6 +95,7 @@ probe do not agree on it, hence the list.
 | `PUBLIC_SCHEME` | `http` | Scheme for allowed origins |
 | `PORT_CONCIERGE` … `PORT_EVENTS` | 8101–8104 | Port per server |
 | `BIND_HOST` | `0.0.0.0` | Bind address |
+| `ORIGIN_DECIDED_BY_GATEWAY` | `true` | Drop the Origin header before the MCP SDK checks it, so the gateway's `cors` policy is the one place web origins are allowed. Needed for browser clients such as the portal's try-out |
 | `MERIDIAN_USER_HEADERS` | see `identity.py` | Headers to read the user from |
 | `MERIDIAN_SUBJECT_CLAIMS` | `sub,email,preferred_username,username` | Token claims to try |
 | `MERIDIAN_ALLOW_DEBUG_USER` | off | Lets a caller name themselves with `X-Meridian-Debug-User` |
