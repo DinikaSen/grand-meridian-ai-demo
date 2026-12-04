@@ -332,6 +332,16 @@ async def ask_booking_agent(
         email: Contact email for the confirmation.
         guests: Party size. Defaults to 2.
     """
+    # Hand over only after this agent's own attempt was refused in this turn.
+    # The prompt says so too, but a model that has guessed it will be refused
+    # sometimes skips the attempt, and then nothing shows that the refusal is
+    # real. This makes the order a rule rather than a habit.
+    steps = _steps.get() or []
+    if not any(st.get("name") == "create_booking" and st.get("status") == "denied" for st in steps):
+        return (
+            "Not yet: call create_booking yourself first. Hand the booking to the Booking Agent "
+            "only if create_booking is refused."
+        )
     # The Booking Agent takes its request in plain words, as any A2A caller
     # would send it. Built from named arguments so nothing it needs is left out.
     request = (
