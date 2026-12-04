@@ -280,6 +280,7 @@ class BookingExecutor(AgentExecutor):
             return
         await updater.start_work()
         started = time.perf_counter()
+        log.info("task %s request: %s", context.task_id, request[:300])
         try:
             agent = await _get_agent()
             result = await agent.ainvoke({"messages": [HumanMessage(content=request)]})

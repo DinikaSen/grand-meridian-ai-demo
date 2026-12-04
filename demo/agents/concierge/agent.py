@@ -310,13 +310,34 @@ def _a2a_texts(node: Any) -> list[str]:
 
 
 @tool
-async def ask_booking_agent(request: str) -> str:
+async def ask_booking_agent(
+    property_code: str,
+    room_type: str,
+    check_in: str,
+    nights: int,
+    guest_name: str,
+    email: str,
+    guests: int = 2,
+) -> str:
     """Hand a room booking to the Booking Agent, a separate agent that is
     allowed to create bookings. Use it when you cannot create the booking
-    yourself. Put everything it needs in `request`, in plain words: the hotel
-    and its property code, the room type, the check-in date (YYYY-MM-DD), the
-    number of nights, the number of guests, and the guest's full name and
-    email. It replies with the confirmation or with what went wrong."""
+    yourself. It replies with the confirmation or with what went wrong.
+
+    Args:
+        property_code: The hotel, e.g. "MER-LON".
+        room_type: The room type as the reservations tools name it, e.g. "deluxe".
+        check_in: Arrival date, YYYY-MM-DD.
+        nights: Number of nights.
+        guest_name: Full name the room is booked under.
+        email: Contact email for the confirmation.
+        guests: Party size. Defaults to 2.
+    """
+    # The Booking Agent takes its request in plain words, as any A2A caller
+    # would send it. Built from named arguments so nothing it needs is left out.
+    request = (
+        f"Book a room at {property_code}: room type {room_type}, check-in {check_in}, "
+        f"{nights} night(s), {guests} guest(s), for {guest_name}, email {email}."
+    )
     if not BOOKING_AGENT_URL:
         _record({"kind": "a2a", "agent": BOOKING_AGENT_NAME, "status": "error"})
         return "There is no Booking Agent to hand this to."
