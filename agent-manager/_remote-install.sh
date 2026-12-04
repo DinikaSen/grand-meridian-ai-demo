@@ -69,4 +69,9 @@ else
   # that calls tools and another agent in one turn takes longer than that.
   kubectl patch httproute amp-frontproxy-dataplane -n openchoreo-control-plane --type=json \
     -p '[{"op":"add","path":"/spec/rules/0/timeouts","value":{"request":"120s"}}]'
+  # The console shows an organisation by its display name, and the installer
+  # leaves the default organisation without one. An organisation is a
+  # namespace; its display name is this annotation. The name itself stays
+  # "default", so no URL or API path changes.
+  kubectl annotate ns default "openchoreo.dev/display-name=${AMP_ORG_DISPLAY_NAME:-Meridian}" --overwrite
 fi
