@@ -26,3 +26,6 @@ __pycache__/
 # Sample app local config (copy from .env.example).
 demo/apps/*/.env
 demo/apps/*/.env.local
+
+# Working copies of documents shared outside the repository.
+temp-sharing/

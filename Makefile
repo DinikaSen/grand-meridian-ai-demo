@@ -3,6 +3,7 @@
 # which asks you to type the deployment name first.
 
 .PHONY: help infra bootstrap certs workspace thunderid gateway register mcp apps moesif-synth seed-identity theme-identity artifacts artifacts-dry all health \
+        amp-infra amp-bootstrap amp-dry amp amp-mcp amp-ssh \
         start stop status logs ssh destroy
 
 help:          ## show this help
@@ -41,6 +42,21 @@ artifacts-dry: ## show what applying the artifacts would change
 	bash scripts/apply-artifacts.sh --dry-run
 
 all: infra bootstrap certs workspace thunderid gateway   ## everything except register
+
+# --- agent manager (its own VM) ----------------------------------------------
+amp-infra:     ## create the Agent Manager VM, Elastic IP, DNS records and DNS-01 IAM user
+	bash agent-manager/infra.sh
+amp-bootstrap: ## install docker, k3d, kubectl and helm on the Agent Manager VM
+	bash -c 'source ./env.sh && source ./versions.env && SSH_TARGET=amp scripts/ssh.sh \
+	  "AMP_KUBECTL_VERSION=$$AMP_KUBECTL_VERSION AMP_K3D_VERSION=$$AMP_K3D_VERSION AMP_K3D_SHA256=$$AMP_K3D_SHA256 AMP_HELM_VERSION=$$AMP_HELM_VERSION bash -s" < agent-manager/bootstrap-host.sh'
+amp-dry:       ## resolve the Agent Manager version and render what would be installed
+	bash agent-manager/deploy.sh dry-run
+amp:           ## install Agent Manager (15 to 20 minutes)
+	bash agent-manager/deploy.sh install
+amp-mcp:       ## run the Concierge and Reservations MCP servers on the Agent Manager VM
+	bash agent-manager/deploy-mcp.sh
+amp-ssh:       ## open a shell on the Agent Manager VM
+	SSH_TARGET=amp scripts/ssh.sh
 
 # --- day to day --------------------------------------------------------------
 health:        ## is the demo working right now? run this before a meeting

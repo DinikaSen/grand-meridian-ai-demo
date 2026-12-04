@@ -8,18 +8,22 @@
 #
 # Your IP changes when you change network, so just run it again — the rule is
 # rewritten each time.
+#
+# SSH_TARGET picks the VM: unset is the main demo VM ($DEMO-vm behind $DEMO-sg),
+# SSH_TARGET=amp is the Agent Manager VM ($DEMO-amp-vm behind $DEMO-amp-sg).
 set -euo pipefail
 cd "$(dirname "$0")/.." && source ./env.sh
+T="$DEMO${SSH_TARGET:+-$SSH_TARGET}"
 
 # The AWS CLI reads stdin when it is not a terminal, which would swallow
 # anything piped into this script for the remote command. Every aws call below
 # therefore reads from /dev/null.
 sg_id(){
-  aws ec2 describe-security-groups --filters "Name=tag:Name,Values=$DEMO-sg" \
+  aws ec2 describe-security-groups --filters "Name=tag:Name,Values=$T-sg" \
     --query 'SecurityGroups[0].GroupId' --output text </dev/null
 }
 vm_ip(){
-  aws ec2 describe-instances --filters "Name=tag:Name,Values=$DEMO-vm" \
+  aws ec2 describe-instances --filters "Name=tag:Name,Values=$T-vm" \
     "Name=instance-state-name,Values=running" \
     --query 'Reservations[0].Instances[0].PublicIpAddress' --output text </dev/null
 }
