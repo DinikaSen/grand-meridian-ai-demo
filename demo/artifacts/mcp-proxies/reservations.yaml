@@ -7,11 +7,10 @@ id: meridian-reservations
 displayName: Meridian Reservations
 version: v1.0
 description: >-
-  Room availability, rates and booking across Meridian Hotels. Search room
-  types, check availability and total price for a stay, and compare the
-  Flexible, Advance Purchase and Member rate plans. Searching is open to
-  anyone. Creating a booking commits inventory in a guest's name and requires
-  a signed-in user.
+  This MCP provides room availability, rates and booking across Meridian
+  Hotels. Search room types, check availability and total price for a stay,
+  and compare the Flexible, Advance Purchase and Member rate plans. Searching
+  is open to anyone; creating a booking requires a signed-in user.
 context: /default/meridian-reservations
 mcpSpecVersion: "2025-06-18"
 upstream:

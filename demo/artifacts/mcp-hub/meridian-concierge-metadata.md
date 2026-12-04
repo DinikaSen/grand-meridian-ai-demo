@@ -9,7 +9,7 @@ below.
 | Name | `Meridian Concierge` |
 | Version | `v1.0` |
 | Type | `Mcp` |
-| Description | Public information about Meridian Hotels properties: addresses, check-in times, amenities with opening hours, restaurants and bars, and the concierge desk's own local recommendations. Covers all five properties: London, New York, Singapore, Dubai and Colombo. No sign-in required. |
+| Description | This MCP provides public information about Meridian Hotels properties: addresses, check-in times, amenities with opening hours, restaurants and bars, and the concierge desk's own local recommendations. Covers all five properties: London, New York, Singapore, Dubai and Colombo. No sign-in required. |
 | Production URL | `https://meridian-ai-gateway.choreolabsdemos.com:8443/default/meridian-concierge/mcp` |
 | Sandbox URL | *(leave empty)* |
 | Tags | `hospitality, hotel-info, concierge, public` |

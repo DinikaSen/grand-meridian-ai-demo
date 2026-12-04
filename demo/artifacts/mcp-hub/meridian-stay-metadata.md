@@ -9,7 +9,7 @@ below.
 | Name | `Meridian Stay` |
 | Version | `v1.0` |
 | Type | `Mcp` |
-| Description | A signed-in Meridian Circle member's own bookings, loyalty tier and points, and stay preferences. Modify or cancel a booking, request late check-out or a suite upgrade. Front desk staff additionally get tools to look up any guest's booking, assign rooms and approve upgrades. Requires an end-user token; every response is scoped to the caller. |
+| Description | This MCP provides a signed-in Meridian Circle member's own bookings, loyalty tier and points, and stay preferences. Modify or cancel a booking, request late check-out or a suite upgrade. Front desk staff additionally get tools to look up any guest's booking, assign rooms and approve upgrades. Requires an end-user token; every response is scoped to the caller. |
 | Production URL | `https://meridian-ai-gateway.choreolabsdemos.com:8443/default/meridian-stay/mcp` |
 | Sandbox URL | *(leave empty)* |
 | Tags | `hospitality, guest, loyalty, bookings, per-user, oauth` |

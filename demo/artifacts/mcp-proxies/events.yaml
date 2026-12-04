@@ -8,11 +8,11 @@ id: meridian-events-and-venues
 displayName: Meridian Events and Venues
 version: v1.0
 description: >-
-  Meeting rooms and event spaces across Meridian Hotels, for corporate event
-  planners and travel managers. Search spaces by capacity and layout
-  (theatre, banquet, cabaret, boardroom, u-shape), check a date, compare
-  catering packages and AV hire, and estimate the total cost of an event.
-  Validates capacity and package minimums before quoting.
+  This MCP provides meeting rooms and event spaces across Meridian Hotels, for
+  corporate event planners and travel managers. Search spaces by capacity and
+  layout (theatre, banquet, cabaret, boardroom, u-shape), check a date,
+  compare catering packages and AV hire, and estimate the total cost of an
+  event.
 context: /default/meridian-events-and-venues
 mcpSpecVersion: "2025-06-18"
 upstream:

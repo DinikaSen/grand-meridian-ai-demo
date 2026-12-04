@@ -9,7 +9,7 @@ below.
 | Name | `Meridian Events and Venues` |
 | Version | `v1.0` |
 | Type | `Mcp` |
-| Description | Meeting rooms and event spaces across Meridian Hotels, for corporate event planners and travel managers. Search spaces by capacity and layout (theatre, banquet, cabaret, boardroom, u-shape), check a date, compare catering packages and AV hire, and estimate the total cost of an event. |
+| Description | This MCP provides meeting rooms and event spaces across Meridian Hotels, for corporate event planners and travel managers. Search spaces by capacity and layout (theatre, banquet, cabaret, boardroom, u-shape), check a date, compare catering packages and AV hire, and estimate the total cost of an event. |
 | Production URL | `https://meridian-ai-gateway.choreolabsdemos.com:8443/default/meridian-events-and-venues/mcp` |
 | Sandbox URL | *(leave empty)* |
 | Tags | `hospitality, events, meetings, venues, catering, corporate` |

@@ -9,7 +9,7 @@ below.
 | Name | `Meridian Reservations` |
 | Version | `v1.0` |
 | Type | `Mcp` |
-| Description | Room availability, rates and booking across Meridian Hotels. Search room types, check availability and total price for a stay, and compare the Flexible, Advance Purchase and Member rate plans. Searching is open to anyone; creating a booking requires a signed-in user. |
+| Description | This MCP provides room availability, rates and booking across Meridian Hotels. Search room types, check availability and total price for a stay, and compare the Flexible, Advance Purchase and Member rate plans. Searching is open to anyone; creating a booking requires a signed-in user. |
 | Production URL | `https://meridian-ai-gateway.choreolabsdemos.com:8443/default/meridian-reservations/mcp` |
 | Sandbox URL | *(leave empty)* |
 | Tags | `hospitality, reservations, availability, rates, booking` |
