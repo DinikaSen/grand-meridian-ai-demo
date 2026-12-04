@@ -1,11 +1,36 @@
-// ThunderID Gate (login app) frontend configuration.
-// Mounted over /opt/thunderid/apps/gate/config.js.
-// __HOST_IDP__ is substituted by scripts/_thunderid-remote.sh.
+// ThunderID gate frontend configuration. Mounted over
+// /opt/thunderid/apps/gate/config.js.
+//
+// This is the file shipped in the 1.1.1 image, VERBATIM below this header.
+// The mount REPLACES the shipped file, so anything left out is gone: an
+// earlier cut-down version dropped `documentation` and
+// `client.resource_identifier`, and the admin console then loaded and never
+// started a login.
+//
+// Nothing needs changing for a custom hostname: the app targets the origin it
+// is served from. When upgrading ThunderID, replace everything below with:
+//   docker run --rm --entrypoint cat ghcr.io/thunder-id/thunderid:<ver> \
+//     /opt/thunderid/apps/gate/config.js
+
+// Copyright 2025 The ThunderID Authors
+// SPDX-License-Identifier: Apache-2.0
+
 window.__THUNDERID_RUNTIME_CONFIG__ = {
+  brand: {
+    product_name: 'ThunderID',
+    favicon: {
+      light: 'assets/images/favicon.ico',
+      dark: 'assets/images/favicon-inverted.ico',
+    },
+  },
   client: {
     base: '/gate',
   },
-  server: {
-    public_url: 'https://__HOST_IDP__:8090',
+  documentation: {
+    baseUrl: 'https://thunderid.dev/docs/next',
+    releasesUrl: 'https://thunderid.dev/data/releases.json',
+    links: {},
   },
+  // Defaults to the origin this app is served from. Add a `server` block with `public_url`
+  // (or `hostname`, `port`, `http_only`) to target a different backend.
 };
