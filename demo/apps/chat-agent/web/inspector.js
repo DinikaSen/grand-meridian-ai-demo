@@ -136,7 +136,13 @@ function renderTurn(t, index) {
     : broken ? pill("error", "block-solid")
     : pill("allowed", "ok");
 
-  const guard = t.guardrails ? pill("guardrails on", "ok") : pill("guardrails off", "block");
+  /* The signed-in app records who each turn was made as; the anonymous one
+     records which side of the guardrail toggle it went through. */
+  const guard = t.as_user
+    ? pill("as " + t.as_user, "info") +
+      (t.roles || []).map((r) => pill(r, "mute")).join("") +
+      (t.tool_count != null ? `<span class="cap">${t.tool_count} tools visible to this user</span>` : "")
+    : t.guardrails ? pill("guardrails on", "ok") : pill("guardrails off", "block");
 
   return `<article class="turn ${refused || broken ? "refused" : ""}">
     <div class="thead">

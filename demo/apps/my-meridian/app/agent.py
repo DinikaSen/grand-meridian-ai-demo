@@ -83,6 +83,7 @@ async def run_turn(sess: dict[str, Any], user_message: str) -> tuple[str, dict[s
                 reply = "You've reached your usage limit for now. Please try again shortly."
             else:
                 reply = "I can't reach the assistant service at the moment."
+            trace["reply"] = reply
             return reply, trace
 
         step["iteration"] = iteration

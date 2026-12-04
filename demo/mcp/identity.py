@@ -112,6 +112,35 @@ def resolve_subject(headers: Mapping[str, str] | None) -> str | None:
     return None
 
 
+def resolve_candidates(headers: Mapping[str, str] | None) -> list[str]:
+    """Every identifier the gateway forwarded for the caller, most specific first.
+
+    An identity provider's `sub` is often an opaque id rather than an email
+    address (ThunderID's is), while this demo's fixture data is keyed by
+    email. Returning all of the caller's identifiers lets the Stay server
+    match on whichever one it knows, instead of depending on which claim a
+    given provider happens to put the email in.
+    """
+    h = _normalise(headers)
+    out: list[str] = []
+
+    def add(value: Any) -> None:
+        if isinstance(value, str) and value.strip() and value.strip() not in out:
+            out.append(value.strip())
+
+    if ALLOW_DEBUG_USER:
+        add(h.get("x-meridian-debug-user"))
+    for name in USER_HEADERS:
+        add(h.get(name))
+
+    auth = h.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        claims = _decode_jwt_payload(auth[7:].strip()) or {}
+        for claim in SUBJECT_CLAIMS:
+            add(claims.get(claim))
+    return out
+
+
 def no_identity_error(headers: Mapping[str, str] | None) -> dict[str, Any]:
     """The error a tool returns when it could not tell who is calling.
 

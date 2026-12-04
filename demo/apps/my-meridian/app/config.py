@@ -80,6 +80,15 @@ SYSTEM_PROMPT = os.getenv(
     "does not return it, say you don't have it. Be concise and warm.",
 )
 
+# --- Gateway controller, for the inspector's "policies attached" strip ------
+# Optional, read-only, and the gateway ADMIN login: see gateway_introspect.py.
+GATEWAY_CONTROLLER_URL = _opt("GATEWAY_CONTROLLER_URL")
+GATEWAY_CONTROLLER_USER = os.getenv("GATEWAY_CONTROLLER_USER", "admin")
+GATEWAY_CONTROLLER_PASSWORD = _opt("GATEWAY_CONTROLLER_PASSWORD")
+
+# The public hotel site, for the "Meridian Hotels" link back from this app.
+HOTEL_SITE_URL = _opt("HOTEL_SITE_URL")
+
 # --- App ------------------------------------------------------------------
 PORT = int(os.getenv("PORT", "8081"))
 # Signs the session cookie. Generated per process when unset, which means

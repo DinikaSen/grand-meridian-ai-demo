@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agent, config, llm, mcp_client, oidc
+from . import agent, config, gateway_introspect, llm, mcp_client, oidc
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s %(message)s"
@@ -33,7 +33,7 @@ app = FastAPI(title="My Meridian")
 @app.middleware("http")
 async def no_cache_ui(request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/static") or request.url.path == "/":
+    if request.url.path.startswith("/static") or request.url.path in ("/", "/demo"):
         response.headers["Cache-Control"] = "no-cache, must-revalidate"
     return response
 
@@ -180,6 +180,69 @@ async def tools(session: str | None = Cookie(default=None, alias=config.SESSION_
     }
 
 
+async def _tool_json(s: dict[str, Any], name: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
+    text, detail = await mcp_client.call_tool(s, name, args or {})
+    if detail.get("error"):
+        return {"error": "The Meridian Stay service could not be reached."}
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return {"error": text[:200] or "unexpected response"}
+    return data if isinstance(data, dict) else {"error": "unexpected response"}
+
+
+@app.get("/api/account")
+async def account(session: str | None = Cookie(default=None, alias=config.SESSION_COOKIE)):
+    """What the account page shows: the guest's stays, points and preferences.
+
+    Every call here goes to the Stay MCP proxy carrying this guest's own
+    token, exactly as the assistant's tool calls do. The page is therefore
+    evidence of the same thing the chat is: the answer depends on who is
+    signed in, and this app holds nothing that could fetch anyone else's.
+    """
+    s = _require(session)
+    tools, error = await mcp_client.list_tools(s)
+    names = {t["function"]["name"] for t in tools}
+    out: dict[str, Any] = {
+        "tool_count": len(tools),
+        "staff": "find_booking" in names and "get_my_bookings" not in names,
+        "error": error,
+    }
+    if error:
+        return out
+
+    loyalty = await _tool_json(s, "get_my_loyalty") if "get_my_loyalty" in names else {}
+    if loyalty.get("error"):
+        # A member of staff, or someone the Stay service does not know.
+        # The role claim says who is staff. Tool visibility cannot: until an
+        # mcp-authz policy is attached, everyone is offered every tool.
+        roles = " ".join(s.get("roles") or []).lower()
+        out["kind"] = "staff" if ("front" in roles or "staff" in roles) else "unknown"
+        out["message"] = loyalty["error"]
+        return out
+
+    out["kind"] = "guest"
+    out["loyalty"] = loyalty
+    out["bookings"] = (await _tool_json(s, "get_my_bookings", {"include_past": True})).get("bookings", [])
+    out["preferences"] = (await _tool_json(s, "get_my_preferences")).get("preferences", {})
+    return out
+
+
+@app.get("/api/policies")
+async def policies() -> dict[str, Any]:
+    """Policies attached to the proxies this app calls, read from the gateway."""
+    return await gateway_introspect.policies()
+
+
+@app.get("/config")
+async def ui_config() -> dict[str, Any]:
+    return {
+        "model": config.LLM_MODEL,
+        "hotel_site_url": config.HOTEL_SITE_URL,
+        "user_token_to_llm": config.LLM_SEND_USER_TOKEN,
+    }
+
+
 @app.get("/prompts")
 async def prompts() -> dict[str, Any]:
     try:
@@ -255,3 +318,9 @@ if WEB_DIR.is_dir():
 @app.get("/")
 async def index() -> FileResponse:
     return FileResponse(WEB_DIR / "index.html")
+
+
+@app.get("/demo")
+async def demo() -> FileResponse:
+    """The presenter view: the chat beside what the gateway did, and as whom."""
+    return FileResponse(WEB_DIR / "demo.html")

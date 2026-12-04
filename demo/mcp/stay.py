@@ -32,7 +32,7 @@ from typing import Any
 
 from mcp.server.mcpserver import Context, MCPServer
 
-from identity import no_identity_error, resolve_subject
+from identity import no_identity_error, resolve_candidates
 from meridian_data import (
     BOOKINGS,
     GUESTS,
@@ -61,22 +61,23 @@ UPGRADE_TIERS = {"platinum"}
 
 def _caller(ctx: Context) -> tuple[dict[str, Any] | None, str, dict[str, Any] | None]:
     """Resolve the caller to (record, kind, error) where kind is guest or staff."""
-    subject = resolve_subject(ctx.headers)
-    if not subject:
+    candidates = resolve_candidates(ctx.headers)
+    if not candidates:
         return None, "", no_identity_error(ctx.headers)
 
-    key = subject.strip().lower()
-    if key in GUESTS:
-        return GUESTS[key], "guest", None
-    if key in STAFF:
-        return STAFF[key], "staff", None
+    for candidate in candidates:
+        key = candidate.lower()
+        if key in GUESTS:
+            return GUESTS[key], "guest", None
+        if key in STAFF:
+            return STAFF[key], "staff", None
 
     return None, "", {
         "error": (
-            f"The signed-in user '{subject}' is not a Meridian Circle member or a "
+            f"The signed-in user '{candidates[0]}' is not a Meridian Circle member or a "
             "member of staff, so there is nothing to show."
         ),
-        "hint": "Seeded demo identities are created by scripts/seed-thunderid.sh.",
+        "hint": "Demo identities are alice@, raj@ and frontdesk@meridianhotels.com.",
     }
 
 

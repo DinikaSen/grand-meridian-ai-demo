@@ -26,9 +26,22 @@ in the chain.
 That is the argument for putting a gateway in the path, and it is much
 easier to show than to say.
 
+## Pages
+
+It is meant to read as the same hotel website after signing in, not as a
+second application: same styling as the public site, same concierge widget.
+
+| Path | What it is |
+|---|---|
+| `/` | Signed out: the sign-in page. Signed in: the account page — stays, points, tier benefits and preferences, each fetched from the Stay MCP proxy with the guest's own token. For a front-desk user the same page becomes a booking look-up. |
+| `/demo` | The presenter view: the chat on the left; on the right, who the gateway sees, the tools that person can reach, the policies attached, and a card per turn. |
+
+The concierge widget says who it is acting as and how many tools that person
+has. "Inspect at the gateway" opens `/demo` on the same conversation.
+
 ## What to show
 
-The **tool count** in the top-right panel is the demo's sharpest moment.
+The **tool count** (in the widget's strip and at the top of `/demo`) is the demo's sharpest moment.
 Sign in as one person, note the number, sign in as another, note it again.
 No chat turn needed — the list comes from the gateway, scoped to the claims
 in the token.

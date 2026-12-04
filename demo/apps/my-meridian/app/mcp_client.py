@@ -100,6 +100,7 @@ async def call_tool(
         return (
             json.dumps({"error": "That service could not be reached."}),
             {
+                "server": "stay",
                 "tool": name,
                 "arguments": arguments,
                 "as_user": sess["subject"],
@@ -113,11 +114,13 @@ async def call_tool(
     return (
         text or "{}",
         {
+            "server": "stay",
             "tool": name,
             "arguments": arguments,
             "as_user": sess["subject"],
             "ms": round(elapsed, 1),
             "is_error": bool(getattr(result, "isError", False)),
+            "chars": len(text),
             "result_preview": text[:800],
         },
     )
