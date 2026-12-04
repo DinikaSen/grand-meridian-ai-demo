@@ -133,8 +133,13 @@ async function loadPolicies() {
 async function boot() {
   try {
     const cfg = await (await fetch("/config")).json();
-    guardInput.checked = cfg.guardrails_default;
-    guardToggle.dataset.on = String(cfg.guardrails_default);
+    /* ?guardrails=on|off — set by the widget's "Inspect at the gateway" link,
+       so this page opens with the switch where the guest left it. */
+    const asked = params.get("guardrails");
+    const start =
+      cfg.toggle_available && (asked === "on" || asked === "off") ? asked === "on" : cfg.guardrails_default;
+    guardInput.checked = start;
+    guardToggle.dataset.on = String(start);
 
     if (!cfg.toggle_available) {
       /* Only one proxy is configured, so the switch would move and change
@@ -193,7 +198,7 @@ guardToggle.addEventListener("click", (e) => {
     if (guardToggle.dataset.on !== String(on)) {
       guardToggle.dataset.on = String(on);
       renderPolicies();
-      divider(on ? "guardrails on — calling the guarded proxy" : "guardrails off — calling the open proxy");
+      divider(on ? "guardrails on — guarded proxy, separate conversation" : "guardrails off — open proxy, separate conversation");
     }
   }, 0);
 });

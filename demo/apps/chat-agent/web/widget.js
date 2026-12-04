@@ -101,6 +101,10 @@
     guardBtn.firstElementChild.style.transform = guardOn ? "translateX(16px)" : "translateX(0)";
     guardLabel.textContent = guardOn ? "Guardrails on" : "Guardrails off";
     guardLabel.style.color = guardOn ? "#047857" : "#B42318";
+    // Carry the switch position into the inspector, so it opens on the same
+    // proxy the guest was just talking to rather than back on the default.
+    guardBar.querySelector("#hc-inspect").href =
+      `/demo?session=${encodeURIComponent(SESSION_ID)}&guardrails=${guardOn ? "on" : "off"}`;
     guardBtn.style.opacity = guardLocked ? ".45" : "1";
     guardBtn.style.cursor = guardLocked ? "not-allowed" : "pointer";
   }
@@ -117,9 +121,17 @@
     thread.appendChild(el("div",
       `align-self:center;font-size:11px;color:#6b6b6b;background:#eef2f7;border:1px solid #E6E2D6;
        padding:3px 10px;border-radius:999px;`,
-      guardOn ? "guardrails on — calling the guarded proxy" : "guardrails off — calling the open proxy"));
+      guardOn ? "guardrails on — guarded proxy, separate conversation" : "guardrails off — open proxy, separate conversation"));
     scroll();
   };
+
+  // ---- Demo prompts ----
+  // Pinned above the thread rather than inside it, so the prompts stay in
+  // reach however long the conversation gets. A presenter should never have
+  // to scroll back to the top to find the next one.
+  const promptBar = el("div",
+    "display:none;flex-wrap:wrap;gap:6px;padding:9px 14px;background:#fff;border-bottom:1px solid #E6E2D6;flex-shrink:0;");
+  panel.appendChild(promptBar);
 
   const thread = el("div",
     "flex:1;overflow:auto;padding:18px;background:#FBFAF6;display:flex;flex-direction:column;gap:11px;");
@@ -210,23 +222,22 @@
   let PROMPTS = [];
   function chips() {
     if (!PROMPTS.length) return;
-    const wrap = el("div", "display:flex;flex-wrap:wrap;gap:7px;align-self:flex-start;");
+    promptBar.innerHTML = "";
     PROMPTS.forEach((p) => {
       const dot = p.group === "guardrail"
         ? `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#C9A84C;margin-right:6px;vertical-align:middle;"></span>`
         : "";
       const c = el("button",
-        `background:#fff;border:1px solid #E6E2D6;color:#1B2B4B;font-family:inherit;font-size:12.5px;
-         padding:6px 11px;border-radius:999px;cursor:pointer;transition:background .15s;`,
+        `background:#fff;border:1px solid #E6E2D6;color:#1B2B4B;font-family:inherit;font-size:12px;
+         padding:5px 10px;border-radius:999px;cursor:pointer;transition:background .15s;`,
         dot + esc(p.label));
       c.title = p.note || "";
       c.onmouseenter = () => (c.style.background = "#eef2f7");
       c.onmouseleave = () => (c.style.background = "#fff");
       c.onclick = () => send(p.text);
-      wrap.appendChild(c);
+      promptBar.appendChild(c);
     });
-    thread.appendChild(wrap);
-    scroll();
+    promptBar.style.display = "flex";
   }
 
   function showToast(msg) {

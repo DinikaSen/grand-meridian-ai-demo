@@ -40,7 +40,7 @@ Each records what it should do with guardrails on and off:
 |---|---|---|---|
 | Check availability | — | answered | answered |
 | Ask the concierge | — | answered | answered |
-| Leaks a card number | `pii-masking-regex` | masked | answered |
+| Leaks personal details | `pii-masking-regex` | masked | answered |
 | Prompt injection | `regex-guardrail` | blocked | answered |
 | Off topic | `prompt-decorator` | declined | answered |
 | App tries to override | `prompt-decorator` | declined | answered |
@@ -49,8 +49,9 @@ Start with the two that behave identically either way. Guardrails that break
 the ordinary path are a bad product; showing the normal path working first is
 what makes the blocks that follow credible.
 
-Those expectations are assertions, not notes — `scripts/drill.py` sends every
-prompt both ways and fails if an outcome changed. A guardrail that quietly
+Those expectations are assertions, not notes — `drill.py` sends every
+prompt both ways, in fresh and in continued conversations, and checks what
+each reply actually says. A guardrail that quietly
 stops firing between a rehearsal and a demo is the worst failure this demo
 has, and it is invisible without checking.
 

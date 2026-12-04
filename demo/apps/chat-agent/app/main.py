@@ -86,10 +86,19 @@ async def chat(req: ChatRequest) -> ChatResponse:
 
     # One turn at a time per session: two in flight would interleave into the
     # same history list and produce a conversation neither of them asked for.
+    # The guarded and the open proxy each get their own conversation history.
+    # With one shared history, flipping the toggle mid-conversation changed
+    # almost nothing: the model had already refused (or obeyed) earlier in the
+    # thread and stayed consistent with its own previous replies, whichever
+    # proxy the next request went through. Separate histories mean a turn sent
+    # with guardrails off is answered as if guardrails had never been on,
+    # which is what the toggle is there to show.
+    history_key = f"{req.session_id}|{'guarded' if guarded else 'open'}"
+
     async with SESSION_LOCKS[req.session_id]:
-        history = SESSIONS[req.session_id]
+        history = SESSIONS[history_key]
         reply, history, trace = await agent.run_turn(req.message, history, guarded)
-        SESSIONS[req.session_id] = history
+        SESSIONS[history_key] = history
 
         traces = TRACES[req.session_id]
         traces.append(trace)
@@ -107,7 +116,8 @@ async def chat(req: ChatRequest) -> ChatResponse:
 @app.post("/reset")
 async def reset(session_id: str) -> dict[str, Any]:
     """Clear a session. Between demos, so the next one starts clean."""
-    SESSIONS.pop(session_id, None)
+    for mode in ("guarded", "open"):
+        SESSIONS.pop(f"{session_id}|{mode}", None)
     TRACES.pop(session_id, None)
     return {"ok": True}
 
