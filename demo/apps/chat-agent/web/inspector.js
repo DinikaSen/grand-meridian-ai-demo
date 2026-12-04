@@ -1,6 +1,8 @@
-/* Rendering a turn trace.
-   Shared by the inspector panel in the chat page and the standalone page, so
-   both always show the same thing. */
+/* Rendering turn traces for the presenter views.
+   One compact card per turn, readable from the back of a room: what was
+   asked, whether the gateway let it through, which tools ran, what it cost.
+   The raw request and response are still there, folded away, for the
+   question that needs them. */
 
 const esc = (s) =>
   String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
@@ -10,126 +12,136 @@ const pretty = (v) => {
   try { return JSON.stringify(v, null, 2); } catch { return String(v); }
 };
 
-/* The point of the inspector: what the app sent versus what the gateway
-   passed on. A policy that rewrites a request (masking a card number, adding
-   a system prompt) is invisible in the chat window and obvious here. */
-function diffMessages(sent, seen) {
-  if (!Array.isArray(sent) || !Array.isArray(seen)) return null;
-  const rows = [];
-  const n = Math.max(sent.length, seen.length);
-  for (let i = 0; i < n; i++) {
-    const a = sent[i], b = seen[i];
-    const at = a ? `${a.role}: ${typeof a.content === "string" ? a.content : pretty(a.content)}` : "—";
-    const bt = b ? `${b.role}: ${typeof b.content === "string" ? b.content : pretty(b.content)}` : "—";
-    if (at !== bt) rows.push({ i, at, bt });
+const pill = (text, tone) => `<span class="ipill ${tone || "mute"}">${esc(text)}</span>`;
+
+const stat = (value, label, tone) =>
+  `<div><div class="stat-v ${tone || ""}">${esc(value)}</div><div class="stat-l">${esc(label)}</div></div>`;
+
+const truncate = (s, n) => (s.length > n ? s.slice(0, n) + "…" : s);
+
+/* The last path segment of a proxy URL is its handle — the name a presenter
+   recognises from the AI Workspace. */
+const proxyName = (url) => {
+  try { return new URL(url).pathname.split("/").filter(Boolean).pop() || url; }
+  catch { return url || "?"; }
+};
+
+function totalsOf(t) {
+  const steps = t.steps || [];
+  const sum = (k) => steps.reduce((a, s) => a + ((s.usage || {})[k] || 0), 0);
+  return {
+    prompt: sum("prompt_tokens"),
+    completion: sum("completion_tokens"),
+    calls: steps.filter((s) => s.status === 200).length,
+  };
+}
+
+/* What the gateway said when it refused. Policies answer in different
+   shapes, so pull out the human-readable part where there is one. */
+function refusalText(step) {
+  const r = step.response;
+  if (!r) return step.error || "";
+  if (typeof r === "string") return r;
+  const msg = r.message || (r.error && (r.error.message || r.error)) || r.description || r.raw;
+  if (typeof msg === "string") return msg;
+  return pretty(r);
+}
+
+function refusalBlock(t) {
+  const step = (t.steps || []).find((s) => s.kind);
+  if (!step) return "";
+  const tot = totalsOf(t);
+  const never = tot.calls === 0
+    ? `<div class="note">Never reached the model — 0 tokens billed.</div>` : "";
+
+  if (step.kind === "infrastructure") {
+    return `<div class="tsec">
+      <div class="row">${pill("not a guardrail", "block")}
+        <span class="cap">the call failed before any policy decision · HTTP ${esc(step.status ?? "?")}</span></div>
+      <div class="mono-box">${esc(step.error || refusalText(step))}</div>
+    </div>`;
   }
-  return rows;
+  const label = step.kind === "rate_limited" ? "rate limited" : "policy violation";
+  return `<div class="tsec">
+    <div class="row">${pill(label, "block")}
+      <span class="cap">rejected at the gateway · HTTP ${esc(step.status ?? "?")}</span></div>
+    <div class="mono-box">${esc(refusalText(step))}</div>
+    ${never}
+  </div>`;
 }
 
-function section(title, inner) {
-  return `<div class="sec"><h3>${esc(title)}</h3>${inner}</div>`;
-}
-
-function kv(pairs) {
-  const rows = pairs
-    .filter(([, v]) => v !== undefined && v !== null && v !== "")
-    .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`)
-    .join("");
-  return `<dl class="kv">${rows}</dl>`;
-}
-
-function renderTools(calls) {
-  if (!calls || !calls.length) return "";
-  const items = calls.map((c) => `
-    <div class="tool">
-      <div><span class="name">${esc(c.tool)}</span><span class="srv">${esc(c.server || "?")}</span>
-        <span class="ms" style="float:right">${c.ms != null ? esc(c.ms) + " ms" : ""}</span></div>
-      ${c.arguments ? `<pre class="code">${esc(pretty(c.arguments))}</pre>` : ""}
-      ${c.error ? `<div style="color:var(--danger);margin-top:5px">${esc(c.error)}</div>` : ""}
-      ${c.result_preview ? `<pre class="code">${esc(c.result_preview)}</pre>` : ""}
-    </div>`).join("");
-  return section(`Tool calls (${calls.length})`, items);
-}
-
-function renderSteps(steps) {
-  if (!steps || !steps.length) return "";
-  return steps.map((s, i) => {
-    const bits = [];
-    bits.push(kv([
-      ["proxy", s.url],
-      ["status", s.status],
-      ["latency", s.ms != null ? s.ms + " ms" : null],
-      ["tools offered", s.tool_count],
-      ["finish", s.finish_reason],
-      ["tokens", s.usage ? `${s.usage.prompt_tokens || "?"} in / ${s.usage.completion_tokens || "?"} out` : null],
-    ]));
-
-    if (s.response_headers && Object.keys(s.response_headers).length) {
-      bits.push(`<pre class="code">${esc(pretty(s.response_headers))}</pre>`);
-    }
-    if (s.request) {
-      bits.push(`<details><summary style="cursor:pointer;font-size:12px;color:var(--muted);margin:6px 0 4px">request body</summary><pre class="code">${esc(pretty(s.request))}</pre></details>`);
-    }
-    if (s.kind === "policy") {
-      bits.push(`<div style="margin-top:6px"><span class="pill off">refused by a policy</span></div>`);
-    } else if (s.kind === "rate_limited") {
-      bits.push(`<div style="margin-top:6px"><span class="pill off">rate limited</span></div>`);
-    } else if (s.kind === "infrastructure" || s.error) {
-      bits.push(`<div style="margin-top:6px;color:var(--danger);font-size:12.5px">
-        <strong>Not a guardrail.</strong> ${esc(s.error || "the call did not reach the model")}</div>`);
-    }
-    if (s.response) {
-      bits.push(`<details${s.blocked ? " open" : ""}><summary style="cursor:pointer;font-size:12px;color:var(--muted);margin:6px 0 4px">response body</summary><pre class="code">${esc(pretty(s.response))}</pre></details>`);
-    }
-    return section(`LLM call ${i + 1}`, bits.join(""));
+function toolsBlock(t) {
+  const calls = t.tool_calls || [];
+  if (!calls.length) return "";
+  const tot = totalsOf(t);
+  const lines = calls.map((c) => {
+    const failed = c.error || c.is_error;
+    const size = c.chars != null ? c.chars : (c.result_preview || "").length;
+    return `<div><span class="srv">${esc(c.server || "mcp")}</span>
+      <strong class="${failed ? "bad" : ""}">${esc(c.tool)}</strong>(${esc(truncate(JSON.stringify(c.arguments || {}), 110))})
+      <span class="${failed ? "bad" : "dim"}">→ ${failed ? "FAILED" : size.toLocaleString() + " chars"} · ${esc(c.ms)} ms</span></div>`;
   }).join("");
+  return `<div class="tsec">
+    <div class="row">${pill("MCP tools", "info")}
+      <span class="cap">${calls.length} call${calls.length > 1 ? "s" : ""} · ${tot.calls} LLM round trip${tot.calls === 1 ? "" : "s"}</span></div>
+    <div class="mono-box">${lines}</div>
+  </div>`;
 }
 
-function renderTrace(t, openFirst) {
+function mcpErrorBlock(t) {
+  const errs = t.mcp_errors || {};
+  const names = Object.keys(errs);
+  if (!names.length) return "";
+  /* An unreachable MCP server is invisible in the chat — the model just
+     answers without tools and sounds vaguer than usual. Say it plainly. */
+  return `<div class="tsec">
+    <div class="row">${pill("MCP unreachable", "warn")}
+      <span class="cap">${esc(names.join(", "))} — the model answered without these tools</span></div>
+    <div class="mono-box">${names.map((n) => `<strong>${esc(n)}</strong> ${esc(errs[n])}`).join("<br>")}</div>
+  </div>`;
+}
+
+function rawBlock(t) {
+  const steps = t.steps || [];
+  if (!steps.length) return "";
+  const parts = steps.map((s, i) => `
+    <div class="raw-h">LLM call ${i + 1} · HTTP ${esc(s.status ?? "—")} · ${esc(s.ms ?? "?")} ms</div>
+    <pre class="code">${esc(pretty({ url: s.url, headers: s.response_headers, request: s.request, response: s.response }))}</pre>`).join("");
+  return `<details class="raw"><summary>raw request and response</summary>${parts}</details>`;
+}
+
+function renderTurn(t, index) {
   const outcome = t.outcome || (t.blocked ? "blocked" : "answered");
-  const guard = t.guardrails
-    ? `<span class="pill on">guardrails on</span>`
-    : `<span class="pill off">guardrails off</span>`;
+  const refused = outcome === "blocked" || outcome === "rate_limited";
+  const broken = outcome === "error";
+  const tot = totalsOf(t);
+  const tone = refused || broken ? "block" : "";
 
-  const head = `
-    <summary>
-      <span class="ttl">${esc(t.user_message || "")}</span>
-      ${guard}
-      <span class="badge ${esc(outcome)}">${esc(outcome)}</span>
-      <span class="ms">${t.ms != null ? esc(t.ms) + " ms" : ""}</span>
-    </summary>`;
+  const verdict = refused ? pill(outcome.replace("_", " "), "block-solid")
+    : broken ? pill("error", "block-solid")
+    : pill("allowed", "ok");
 
-  const overview = section("Turn", kv([
-    ["outcome", outcome],
-    ["guardrails", t.guardrails ? "on" : "off"],
-    ["proxy", t.llm_base],
-    ["total", t.ms != null ? t.ms + " ms" : null],
-    ["tools available", (t.tools_available || []).length],
-    ["tool error", t.tool_error],
-  ]));
+  const guard = t.guardrails ? pill("guardrails on", "ok") : pill("guardrails off", "block");
 
-  /* An unreachable MCP server is invisible in the chat window — the model
-     just answers without tools and sounds vaguer than usual. Say it plainly. */
-  const mcpErr = t.mcp_errors && Object.keys(t.mcp_errors).length
-    ? section("MCP servers unreachable", Object.entries(t.mcp_errors).map(([k, v]) =>
-        `<div class="tool"><span class="name">${esc(k)}</span>
-           <div style="color:var(--danger);margin-top:4px">${esc(v)}</div></div>`).join(""))
-    : "";
-
-  const diff = diffMessages(t.request_sent, t.request_seen);
-  const diffHtml = diff && diff.length
-    ? section("Rewritten by a policy", diff.map((d) => `
-        <div style="font-size:12px;margin-bottom:6px">
-          <div style="color:var(--muted)">as the app sent it</div>
-          <pre class="code">${esc(d.at)}</pre>
-          <div style="color:var(--muted);margin-top:4px">as the provider received it</div>
-          <pre class="code">${esc(d.bt)}</pre>
-        </div>`).join(""))
-    : "";
-
-  return `<details class="trace"${openFirst ? " open" : ""}>
-    ${head}${overview}${mcpErr}${diffHtml}${renderSteps(t.steps)}${renderTools(t.tool_calls)}
-  </details>`;
+  return `<article class="turn ${refused || broken ? "refused" : ""}">
+    <div class="thead">
+      <span class="tno">turn ${index + 1}</span>
+      <span class="tmsg">${esc(truncate(t.user_message || "", 64))}</span>
+      <span class="tright">${verdict}</span>
+    </div>
+    <div class="tsec slim">
+      <div class="row">${guard}
+        <span class="cap">via <span class="mono">${esc(proxyName(t.llm_base))}</span></span></div>
+    </div>
+    ${refusalBlock(t)}${mcpErrorBlock(t)}${toolsBlock(t)}
+    <div class="stats">
+      ${stat(tot.prompt.toLocaleString(), "prompt", tone)}
+      ${stat(tot.completion.toLocaleString(), "completion", tone)}
+      ${stat(String(tot.calls), "llm calls", "")}
+      ${stat(((t.ms || 0) / 1000).toFixed(1) + "s", "elapsed", "")}
+    </div>
+    ${rawBlock(t)}
+  </article>`;
 }
 
 function renderTraces(container, traces) {
@@ -137,11 +149,29 @@ function renderTraces(container, traces) {
     container.innerHTML = `<div class="empty">Send a message to see what the gateway did with it.</div>`;
     return;
   }
-  container.innerHTML = traces
-    .slice()
-    .reverse()
-    .map((t, i) => renderTrace(t, i === 0))
-    .join("");
+  /* Keep any open "raw" sections open across refreshes. */
+  const open = new Set(
+    [...container.querySelectorAll("article.turn")].flatMap((a, i) =>
+      a.querySelector("details.raw[open]") ? [i] : [])
+  );
+
+  const sum = traces.reduce((a, t) => {
+    const x = totalsOf(t);
+    return {
+      p: a.p + x.prompt, c: a.c + x.completion,
+      b: a.b + (t.outcome === "blocked" || t.outcome === "rate_limited" ? 1 : 0),
+    };
+  }, { p: 0, c: 0, b: 0 });
+
+  container.innerHTML =
+    traces.map(renderTurn).join("") +
+    `<div class="session-total">session total: <strong>${sum.p.toLocaleString()}</strong> prompt ·
+       <strong>${sum.c.toLocaleString()}</strong> completion · <strong>${sum.b}</strong> blocked</div>`;
+
+  container.querySelectorAll("article.turn").forEach((a, i) => {
+    if (open.has(i)) a.querySelector("details.raw")?.setAttribute("open", "");
+  });
+  requestAnimationFrame(() => (container.scrollTop = container.scrollHeight));
 }
 
-window.Inspector = { renderTrace, renderTraces, esc, pretty };
+window.Inspector = { renderTraces, esc, pretty };

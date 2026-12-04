@@ -228,6 +228,7 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> tuple[str, dict[str
             "arguments": arguments,
             "ms": round(elapsed, 1),
             "is_error": bool(getattr(result, "isError", False)),
+            "chars": len(text),
             "result_preview": text[:800],
         },
     )
