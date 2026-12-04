@@ -24,7 +24,7 @@
       <span class="track"></span>
       <span>Guardrails <span class="label-on">on</span><span class="label-off">off</span></span>
     </label>
-    <button class="ghost" id="resetBtn">Reset</button>
+    <button class="ghost" id="resetBtn" title="Clears this conversation and its activity, here and at the agent">Reset demo</button>
   </header>
 
   <main class="cols">
@@ -49,13 +49,6 @@
 
     <!-- INSPECTOR -->
     <aside class="col right">
-      <!-- A description of the setup in Agent Manager, from setup.json. Not read live. -->
-      <div class="policies" id="policies">
-        <div class="pol-title">Who may do what · as set up in Agent Manager</div>
-        <div id="polAgents"></div>
-        <div class="pol-row"><span class="pol-k">Guardrails</span><span class="pol-v" id="polGuard"></span></div>
-        <div class="pol-note" id="polNote"></div>
-      </div>
       <div class="insp-head">
         <h2>Agent activity · the calls behind each answer</h2>
         <span class="spacer"></span>

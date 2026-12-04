@@ -55,6 +55,7 @@ RPC_PATH = "/rpc"
 REST_PATH = "/rest"
 PROTOCOL_VERSION = "1.0"
 SKILL_CREATE_BOOKING = "create-booking"
+LLM_TIMEOUT = httpx.Timeout(120, connect=10)
 
 # Injected by Agent Manager when the Reservations MCP server is attached.
 RESERVATIONS_URL_VAR = "MERIDIAN_RESERVATIONS_URL"
@@ -202,12 +203,14 @@ def _governed(tool_: Any, auth: "_AgentIDAuth") -> Any:
             "kind": "mcp",
             "target": "Reservations MCP",
             "title": tool_.name,
+            "at": activity.now_ms(),
             "detail": {"arguments": kwargs, "identity": auth.claims()},
         }
 
         def done(status: str, http_status: int | None, **more: Any) -> None:
             event.update(status=status, http_status=http_status, ms=round((time.perf_counter() - started) * 1000))
             event["detail"].update(more)
+            event["wire"] = activity.take_tool_call(tool_.name)
             activity.record(event)
 
         try:
@@ -267,7 +270,7 @@ async def _get_agent() -> Any:
             try:
                 auth = _AgentIDAuth(url, *minted)
                 client = MultiServerMCPClient(
-                    {"meridian_reservations": {"url": url, "transport": "streamable_http", "auth": auth}}
+                    {"meridian_reservations": {"url": url, "transport": "streamable_http", "auth": auth, "httpx_client_factory": activity.mcp_client_factory}}
                 )
                 tools = [_governed(t, auth) for t in await client.get_tools()]
             except Exception as e:
@@ -275,7 +278,11 @@ async def _get_agent() -> Any:
         else:
             log.warning("%s not set or no token — the agent has no booking tool", RESERVATIONS_URL_VAR)
         log.info("agent tools loaded: %s", [t.name for t in tools])
-        agent = create_react_agent(ChatOpenAI(model=OPENAI_MODEL, **_llm_config()), tools=tools, prompt=PROMPT)
+        agent = create_react_agent(
+            ChatOpenAI(model=OPENAI_MODEL, http_async_client=activity.capturing_client(timeout=LLM_TIMEOUT), **_llm_config()),
+            tools=tools,
+            prompt=PROMPT,
+        )
         if tools:
             _agent = agent
         return agent

@@ -86,38 +86,6 @@ async function refreshInspector() {
   }
 }
 
-/* ---------- setup strip ---------- */
-
-let SETUP = null;
-
-/* Who may do what. A description from setup.json, not a live read. The
-   guardrails are shown struck through while the switch is off. */
-function renderPolicies() {
-  const agents = $("polAgents"), guard = $("polGuard"), note = $("polNote");
-  if (!SETUP || SETUP.error) {
-    agents.innerHTML = `<div class="pol-row"><span class="ipill warn">setup description unavailable</span></div>`;
-    guard.innerHTML = "";
-    return;
-  }
-  agents.innerHTML = (SETUP.agents || []).map((a) => `
-    <div class="pol-row"><span class="pol-k">${Inspector.esc(a.name)}</span><span class="pol-v">
-      <span class="ipill info" title="${Inspector.esc(a.type)} agent">role: ${Inspector.esc(a.role)}</span>
-      ${(a.allowed || []).map((x) => `<span class="ipill ok">${Inspector.esc(x)}</span>`).join("")}
-      ${(a.not_allowed || []).map((x) => `<span class="ipill block">not ${Inspector.esc(x)}</span>`).join("")}
-    </span></div>`).join("");
-  const on = guardInput.checked;
-  guard.innerHTML = (SETUP.guardrails || [])
-    .map((g) => `<span class="ipill ${on ? "ok" : "mute"}" title="${Inspector.esc(g.what)}" style="${on ? "" : "text-decoration:line-through"}">${Inspector.esc(g.name)}</span>`)
-    .join("") + `<span class="cap" style="margin-left:6px">${on ? "on the LLM route in use" : "not on the route in use"}</span>`;
-  note.textContent = "A description of the setup, not a live read. What actually happened is in the activity below.";
-}
-
-async function loadPolicies() {
-  try { SETUP = await (await fetch("/api/setup")).json(); }
-  catch { SETUP = { error: "could not load the setup description" }; }
-  renderPolicies();
-}
-
 /* ---------- setup ---------- */
 
 async function boot() {
@@ -161,7 +129,6 @@ async function boot() {
     /* prompts are a convenience; the page works without them */
   }
 
-  loadPolicies();
 
   /* Resuming a session: rebuild the thread from the traces. */
   const traces = await refreshInspector();
@@ -186,7 +153,6 @@ guardToggle.addEventListener("click", (e) => {
     const on = guardInput.checked;
     if (guardToggle.dataset.on !== String(on)) {
       guardToggle.dataset.on = String(on);
-      renderPolicies();
       divider(on ? "guardrails on — the agent uses the guarded LLM route" : "guardrails off — the agent uses the plain LLM route");
     }
   }, 0);

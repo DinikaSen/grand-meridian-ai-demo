@@ -100,6 +100,7 @@ ACTOR = "Concierge Agent"
 # one to hand a booking to.
 BOOKING_AGENT_URL = os.environ.get("BOOKING_AGENT_URL", "").rstrip("/")
 BOOKING_AGENT_NAME = "Booking Agent"
+LLM_TIMEOUT = httpx.Timeout(120, connect=10)
 
 # The MCP proxies this agent uses, as (connection name, env var holding the
 # proxy URL). Agent Manager injects each URL once the matching Tool
@@ -249,12 +250,14 @@ def _governed(tool_: Any, server: str, auth: "_AgentIDAuth") -> Any:
             "kind": "mcp",
             "target": server,
             "title": tool_.name,
+            "at": activity.now_ms(),
             "detail": {"arguments": kwargs, "identity": auth.claims()},
         }
 
         def done(status: str, http_status: int | None, **more: Any) -> None:
             event.update(status=status, http_status=http_status, ms=round((time.perf_counter() - started) * 1000))
             event["detail"].update(more)
+            event["wire"] = activity.take_tool_call(tool_.name)
             activity.record(event)
 
         try:
@@ -302,6 +305,20 @@ def _find_events(node: Any) -> list[dict[str, Any]]:
     return []
 
 
+def _fold_events(node: Any, count: int) -> None:
+    """Replace the {"events": [...]} data in a recorded A2A response with a
+    note, in place. The events themselves are kept as the call's children."""
+    if isinstance(node, dict):
+        if isinstance(node.get("events"), list):
+            node["events"] = f"… {count} calls made by the Booking Agent, shown as the rows under this one …"
+            return
+        for value in node.values():
+            _fold_events(value, count)
+    elif isinstance(node, list):
+        for value in node:
+            _fold_events(value, count)
+
+
 def _own_token() -> str | None:
     """A token for this agent's own identity, with no resource: what it shows
     another agent to prove who is calling."""
@@ -337,27 +354,17 @@ def _a2a_texts(node: Any) -> list[str]:
 
 
 @tool
-async def ask_booking_agent(
-    property_code: str,
-    room_type: str,
-    check_in: str,
-    nights: int,
-    guest_name: str,
-    email: str,
-    guests: int = 2,
-) -> str:
+async def ask_booking_agent(request: str) -> str:
     """Hand a room booking to the Booking Agent, a separate agent that is
     allowed to create bookings. Use it when you cannot create the booking
     yourself. It replies with the confirmation or with what went wrong.
 
     Args:
-        property_code: The hotel, e.g. "MER-LON".
-        room_type: The room type as the reservations tools name it, e.g. "deluxe".
-        check_in: Arrival date, YYYY-MM-DD.
-        nights: Number of nights.
-        guest_name: Full name the room is booked under.
-        email: Contact email for the confirmation.
-        guests: Party size. Defaults to 2.
+        request: The booking request in plain words, written so that someone
+            who has not seen this conversation can act on it. State the
+            property code (e.g. MER-LON), the room type as the reservations
+            tools name it, the check-in date (YYYY-MM-DD), the number of
+            nights, the number of guests, and the guest's full name and email.
     """
     # Hand over only after this agent's own attempt was refused in this turn.
     # The prompt says so too, but a model that has guessed it will be refused
@@ -368,18 +375,19 @@ async def ask_booking_agent(
             "Not yet: call create_booking yourself first. Hand the booking to the Booking Agent "
             "only if create_booking is refused."
         )
-    # The Booking Agent takes its request in plain words, as any A2A caller
-    # would send it. Built from named arguments so nothing it needs is left out.
-    request = (
-        f"Book a room at {property_code}: room type {room_type}, check-in {check_in}, "
-        f"{nights} night(s), {guests} guest(s), for {guest_name}, email {email}."
-    )
+    # The message is the model's own words, sent as they are. That is how one
+    # agent normally addresses another over A2A: the caller does not know the
+    # other agent's tools or their arguments, only what it wants done.
+    request = request.strip()
+    if not request:
+        return "Say what to book: write the booking request as the `request` argument."
     started = time.perf_counter()
     event: dict[str, Any] = {
         "actor": ACTOR,
         "kind": "a2a",
         "target": BOOKING_AGENT_NAME,
         "title": "SendMessage",
+        "at": activity.now_ms(),
         "detail": {"request": request, "endpoint": f"{BOOKING_AGENT_URL}/rpc" if BOOKING_AGENT_URL else None},
     }
 
@@ -410,6 +418,7 @@ async def ask_booking_agent(
         log.warning("could not reach the Booking Agent: %s", e)
         done("error", None, error=activity.preview(str(e), 200))
         return "The Booking Agent could not be reached."
+    event["wire"] = activity.exchange(resp)
     if resp.status_code in (401, 403):
         log.warning("the Booking Agent's gateway refused this agent (HTTP %s)", resp.status_code)
         done("denied", resp.status_code, reason="The gateway did not accept this agent's token at the Booking Agent.")
@@ -431,6 +440,9 @@ async def ask_booking_agent(
     reply = "\n".join(texts) or "The Booking Agent answered with no text."
     completed = state in ("TASK_STATE_COMPLETED", "completed")
     event["children"] = _find_events(answer)
+    # The other agent's calls are shown as rows of their own, under this one.
+    # In this call's response body they are replaced by a line saying so.
+    _fold_events(event["wire"]["response_body"], len(event["children"]))
     done("ok" if completed else "error", 200, task_state=state, task_id=task.get("id") if isinstance(task, dict) else None, reply=activity.preview(reply))
     return reply
 
@@ -455,7 +467,7 @@ async def _get_mcp_tools() -> tuple[list[Any], bool]:
             # config, so the shared auth object is consulted (and refreshes the
             # token if needed) on every call, not just at discovery time.
             auth = _AgentIDAuth(url, *minted)
-            client = MultiServerMCPClient({name: {"url": url, "transport": "streamable_http", "auth": auth}})
+            client = MultiServerMCPClient({name: {"url": url, "transport": "streamable_http", "auth": auth, "httpx_client_factory": activity.mcp_client_factory}})
             found = [_governed(t, MCP_LABELS.get(name, name), auth) for t in await client.get_tools()]
             log.info("%s tools: %s", name, [t.name for t in found])
             tools += found
@@ -567,7 +579,9 @@ async def _get_agents() -> dict[str, Any]:
             cfg = dict(cfg)
             if (client := _debug_http_client()) is not None:
                 cfg["http_client"] = client
-            llm = ChatOpenAI(model=OPENAI_MODEL, **cfg)
+            # The async client is the one used; it records each model call for the
+            # activity view (see activity.py).
+            llm = ChatOpenAI(model=OPENAI_MODEL, http_async_client=activity.capturing_client(timeout=LLM_TIMEOUT), **cfg)
             built[route] = create_react_agent(llm, tools=all_tools, prompt=SYSTEM_PROMPT)
         if complete:
             _agents = built

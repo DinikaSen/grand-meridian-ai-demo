@@ -82,6 +82,45 @@ def _claims(token: str | None) -> dict[str, Any]:
         "audience": claims.get("aud"),
         "scopes": scope.split() if isinstance(scope, str) else (scope or []),
         "issuer": claims.get("iss"),
+        "claims": claims,
+    }
+
+
+# Headers whose value is a credential. The name is shown, the value is not.
+SECRET_HEADERS = {"authorization", "proxy-authorization", "api-key", "x-api-key", "cookie", "set-cookie"}
+
+
+def _headers(headers: Any) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for name, value in headers.items():
+        if name.lower() in SECRET_HEADERS:
+            scheme = value.split(" ", 1)[0] if " " in value else ""
+            out[name] = f"{scheme} ••••••••  (masked)".strip()
+        else:
+            out[name] = value
+    return out
+
+
+def _exchange(resp: httpx.Response, response_body: Any) -> dict[str, Any]:
+    """The request this app sent and the response it got, for the activity
+    view. Taken from the HTTP client's own objects; only credentials are
+    masked."""
+    request = resp.request
+    try:
+        sent: Any = json.loads(request.content)
+    except ValueError:
+        sent = request.content.decode("utf-8", "replace")
+    return {
+        "method": request.method,
+        "url": str(request.url),
+        "status": resp.status_code,
+        "reason": resp.reason_phrase,
+        "http_version": resp.http_version,
+        "request_headers": _headers(request.headers),
+        "request_body": sent,
+        "response_headers": _headers(resp.headers),
+        "response_body": response_body,
+        "notes": [],
     }
 
 
@@ -190,6 +229,7 @@ async def chat(req: ChatRequest) -> ChatResponse:
         "kind": "http",
         "target": "Concierge Agent",
         "title": "POST /chat",
+        "at": int(time.time() * 1000),
         "status": "error",
         "detail": {"endpoint": url, "guardrails": "on" if guarded else "off"},
     }
@@ -208,6 +248,14 @@ async def chat(req: ChatRequest) -> ChatResponse:
             resp = await call(token)
         hop.update(http_status=resp.status_code, ms=round((time.perf_counter() - hop_started) * 1000))
         hop["detail"]["identity"] = _claims(token)
+        try:
+            shown: Any = resp.json()
+        except ValueError:
+            shown = resp.text[:2000]
+        if isinstance(shown, dict) and isinstance(shown.get("steps"), list):
+            # The agent's calls are shown as rows of their own under this one.
+            shown = {**shown, "steps": f"… {len(shown['steps'])} calls made by the agent, shown as the rows under this one …"}
+        hop["wire"] = _exchange(resp, shown)
         if resp.status_code == 200:
             data = resp.json()
             reply = data.get("response") or reply

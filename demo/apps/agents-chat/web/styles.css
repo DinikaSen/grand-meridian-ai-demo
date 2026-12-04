@@ -206,19 +206,6 @@ input.sess {
 .insp-head .sub { color: var(--muted); font-size: 12px; }
 .insp-body { flex: 1 1 auto; overflow-y: auto; padding: 16px 20px; }
 
-/* "Policies attached" strip. */
-.policies { padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
-.pol-title {
-  font-size: 10px; letter-spacing: .2em; text-transform: uppercase;
-  color: var(--muted); font-weight: 600; margin-bottom: 8px;
-}
-.pol-row { display: flex; gap: 10px; align-items: baseline; margin-top: 6px; }
-.pol-k { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); width: 84px; flex: none; }
-.pol-v { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; }
-.pol-v .who { font: 11px "JetBrains Mono", ui-monospace, Menlo, monospace; color: var(--navy); margin-right: 3px; }
-.pol-v .sep { width: 100%; height: 0; }
-.pol-note { font-size: 11px; color: var(--muted); margin-top: 8px; }
-
 /* One card per turn. */
 article.turn { background: var(--panel); border: 1px solid var(--line); margin-bottom: 12px; }
 article.turn.refused { border-color: #f4c7c0; }
@@ -303,46 +290,78 @@ pre.code {
   input.sess { min-width: 0; flex: 1 1 140px; }
 }
 
-/* ---------- agent activity: one row per call, like a network panel ---------- */
-.net { border-bottom: 1px solid var(--line); }
-.net-row { border-top: 1px solid var(--line); }
-.net-row:first-child { border-top: 0; }
-.net-row > summary {
-  display: grid; grid-template-columns: 22px 46px minmax(150px, 1.1fr) minmax(120px, 1.4fr) 92px 62px;
-  gap: 8px; align-items: center; padding: 7px 16px 7px calc(16px + var(--depth, 0) * 18px);
-  font-size: 12px; cursor: pointer; list-style: none;
-}
-.net-row > summary::-webkit-details-marker { display: none; }
-.net-row > summary:hover { background: var(--sand); }
-.net-row[open] > summary { background: var(--sand); }
-.net-row.bad > summary { background: var(--danger-bg); }
-.net-no { color: var(--muted); font: 10.5px "JetBrains Mono", ui-monospace, Menlo, monospace; }
-.net-kind {
-  font: 600 9.5px "JetBrains Mono", ui-monospace, Menlo, monospace; letter-spacing: .06em;
-  padding: 2px 0; text-align: center; border-radius: 3px; background: var(--sand); color: var(--muted); border: 1px solid var(--line);
-}
-.net-kind.k-mcp { background: #eef3fb; color: var(--blue); border-color: #cfe0f3; }
-.net-kind.k-a2a { background: #f3eefb; color: #5b3a8c; border-color: #dccff3; }
-.net-kind.k-llm { background: #eef6ef; color: var(--ok); border-color: #cde9d5; }
-.net-kind.k-token { background: #fff6e8; color: var(--warn); border-color: #f0dcbd; }
-.net-who { color: var(--navy); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.net-who .arrow { color: var(--muted); font-weight: 400; }
-.net-what { font: 11.5px "JetBrains Mono", ui-monospace, Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.net-what .dim { color: var(--muted); }
-.net-st { font: 600 11px "JetBrains Mono", ui-monospace, Menlo, monospace; text-align: right; }
-.net-st.ok { color: var(--ok); }
-.net-st.bad { color: var(--danger); }
-.net-st.warn { color: var(--warn); }
-.net-ms { color: var(--muted); font: 11px "JetBrains Mono", ui-monospace, Menlo, monospace; text-align: right; }
-.net-detail {
-  display: grid; grid-template-columns: 120px 1fr; gap: 4px 12px;
-  padding: 8px 16px 12px calc(92px + var(--depth, 0) * 18px); background: var(--sand); font-size: 11.5px;
-}
-.net-k { color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-size: 9.5px; padding-top: 2px; }
-.net-v { font: 11.5px "JetBrains Mono", ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; color: var(--ink, #1a1a1a); }
-.net-line { margin-top: 8px; padding: 7px 10px; font-size: 12px; border-left: 3px solid var(--blue); background: #eef3fb; color: var(--navy); }
-.net-line.block { border-left-color: var(--danger); background: var(--danger-bg); color: #8a2318; }
-.net-line.warn { border-left-color: var(--warn); background: #fff6e8; color: #6b4a12; }
+/* ---------- agent activity, laid out like a browser's network panel ----------
+   Small monospace type on purpose: a booking turn is nine calls across three
+   parties, and the point is to see them together with one of them open. */
+.insp-body { padding: 12px 14px; }
+.nx { --mono: "JetBrains Mono", ui-monospace, Menlo, monospace; font: 11px/1.45 var(--mono); background: #fff; border: 1px solid var(--line); margin-bottom: 12px; }
+.nx-turn { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--navy); color: #fff; cursor: pointer; user-select: none; }
+.nx-turn .n { color: rgba(255,255,255,.6); flex: none; }
+.nx-turn .q { font: 600 12px Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nx-turn .r { margin-left: auto; flex: none; color: rgba(255,255,255,.8); white-space: nowrap; }
+.nx-turn .tag { flex: none; font: 700 10px Inter, sans-serif; padding: 1px 7px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); }
+.nx-turn .tag.handed_over { background: #f3eefb; color: #5b3a8c; }
+.nx-turn .tag.blocked, .nx-turn .tag.error { background: var(--danger-bg); color: var(--danger); }
+.nx-turn .tag.denied, .nx-turn .tag.off { background: var(--warn-bg); color: var(--warn); }
+.nx-say { padding: 6px 10px; font: 12px Inter, sans-serif; background: #eef3fb; color: var(--navy); border-bottom: 1px solid var(--line); }
+.nx-say.bad { background: var(--danger-bg); color: #8a2318; }
+.nx-say.warn { background: #fff6e8; color: #6b4a12; }
+
+.nx-cols, .nx-row > .line { display: grid; grid-template-columns: 18px 38px minmax(0, 1fr) 58px 58px minmax(70px, 130px); gap: 8px; align-items: center; }
+.nx-cols { padding: 4px 10px; background: var(--sand); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; }
+.nx-cols .r { text-align: right; }
+.nx-row { border-bottom: 1px solid #f0ede3; }
+.nx-row > .line { padding: 4px 10px; cursor: pointer; }
+.nx-row > .line:hover { background: var(--sand); }
+.nx-row.sel > .line { background: #e9f0fb; }
+.nx-row.bad > .line { background: var(--danger-bg); }
+.nx-row.bad.sel > .line { background: #fbe1dd; }
+.nx-no { color: var(--muted); }
+.nx-type { font-weight: 600; font-size: 9.5px; text-align: center; padding: 1px 0; border: 1px solid var(--line); color: #555; background: #f4f2ea; }
+.nx-type.t-llm { color: var(--ok); background: #eef6ef; border-color: #cde9d5; }
+.nx-type.t-mcp { color: var(--blue); background: #eef3fb; border-color: #cfe0f3; }
+.nx-type.t-a2a { color: #5b3a8c; background: #f3eefb; border-color: #dccff3; }
+.nx-type.t-token { color: var(--warn); background: #fff6e8; border-color: #f0dcbd; }
+.nx-name { min-width: 0; padding-left: calc(var(--depth, 0) * 14px); }
+.nx-name .op { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nx-name .op .m { color: var(--muted); font-weight: 400; }
+.nx-name .who { color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nx-st { font-weight: 600; white-space: nowrap; }
+.nx-st.ok { color: var(--ok); }
+.nx-st.bad { color: var(--danger); }
+.nx-ms { color: var(--muted); text-align: right; white-space: nowrap; }
+.nx-wf { position: relative; height: 10px; background: linear-gradient(to right, #f0ede3 1px, transparent 1px) 0 0 / 25% 100%; }
+.nx-wf i { position: absolute; top: 2px; height: 6px; min-width: 2px; background: #9a9a9a; }
+.nx-wf i.mcp { background: var(--blue); }
+.nx-wf i.llm { background: #4a9b6e; }
+.nx-wf i.a2a { background: #8a6bc0; }
+.nx-wf i.token { background: var(--gold); }
+.nx-wf i.bad { background: var(--danger); }
+
+.nx-detail { border-top: 1px solid var(--line); background: #fcfbf8; }
+.nx-tabs { display: flex; border-bottom: 1px solid var(--line); background: var(--sand); padding-left: 10px; }
+.nx-tabs button { font: 500 11px Inter, sans-serif; border: 0; background: none; padding: 5px 10px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; }
+.nx-tabs button.on { color: var(--navy); border-bottom-color: var(--blue); }
+.nx-pane { padding: 8px 12px 10px; max-height: 320px; overflow: auto; }
+.nx-sec { font: 600 10px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--navy); margin: 8px 0 3px; }
+.nx-sec:first-child { margin-top: 0; }
+.nx-kv { display: grid; grid-template-columns: minmax(110px, 170px) minmax(0, 1fr); gap: 1px 10px; }
+.nx-kv .k { color: #7a4a8c; word-break: break-all; }
+.nx-kv .v { word-break: break-all; white-space: pre-wrap; }
+.nx-kv .v .masked { color: var(--muted); }
+.nx-kv .v .scope { background: #fff0c2; padding: 0 3px; }
+.nx-kv .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: var(--ok); }
+.nx-kv .dot.bad { background: var(--danger); }
+pre.nx-json { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; }
+.nx-none { color: var(--muted); }
+.j-k { color: #7a4a8c; } .j-s { color: #0b6e4f; } .j-n { color: #1c5fb8; } .j-b { color: #b45309; }
+.nx-note { color: var(--muted); font: 11px Inter, sans-serif; margin-bottom: 6px; }
+.nx-note.bad { color: #8a2318; background: var(--danger-bg); padding: 4px 8px; }
+.nx-foot { display: flex; gap: 14px; flex-wrap: wrap; padding: 5px 10px; color: var(--muted); background: var(--sand); }
+.nx-foot b { color: var(--ink); }
+.nx-foot .bad b { color: var(--danger); }
+.nx-foot .end { margin-left: auto; }
+
 .badge.handed_over { background: #f3eefb; color: #5b3a8c; }
 .badge.denied { background: var(--warn-bg); color: var(--warn); }
 .chip[data-group="a2a"] .dot { background: #5b3a8c; }
