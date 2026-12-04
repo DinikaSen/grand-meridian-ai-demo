@@ -74,7 +74,7 @@ def _caller(ctx: Context) -> tuple[dict[str, Any] | None, str, dict[str, Any] | 
 
     return None, "", {
         "error": (
-            f"The signed-in user '{candidates[0]}' is not a Meridian Circle member or a "
+            f"The signed-in user '{candidates[0]}' is not a My Meridian member or a "
             "member of staff, so there is nothing to show."
         ),
         "hint": "Demo identities are alice@, raj@ and frontdesk@meridianhotels.com.",
@@ -144,7 +144,7 @@ def get_my_bookings(ctx: Context, include_past: bool | None = None) -> dict[str,
     if error:
         return error
     if kind != "guest":
-        return {"error": "This tool is for Meridian Circle members. Staff should use find_booking."}
+        return {"error": "This tool is for My Meridian members. Staff should use find_booking."}
 
     mine = [b for b in BOOKINGS.values() if b["guest_subject"] == guest["subject"]]
     if not include_past:
@@ -162,7 +162,7 @@ def get_my_bookings(ctx: Context, include_past: bool | None = None) -> dict[str,
 
 @mcp.tool()
 def get_my_loyalty(ctx: Context) -> dict[str, Any]:
-    """Return the signed-in guest's Meridian Circle tier, points balance and benefits.
+    """Return the signed-in guest's My Meridian tier, points balance and benefits.
 
     Includes how many points remain to the next tier.
     """
@@ -170,7 +170,7 @@ def get_my_loyalty(ctx: Context) -> dict[str, Any]:
     if error:
         return error
     if kind != "guest":
-        return {"error": "This tool is for Meridian Circle members."}
+        return {"error": "This tool is for My Meridian members."}
 
     tier = LOYALTY_TIERS[guest["tier"]]
     return {
@@ -193,7 +193,7 @@ def get_my_preferences(ctx: Context) -> dict[str, Any]:
     if error:
         return error
     if kind != "guest":
-        return {"error": "This tool is for Meridian Circle members."}
+        return {"error": "This tool is for My Meridian members."}
 
     return {
         "guest_name": guest["name"],
@@ -224,7 +224,7 @@ def set_my_preferences(
     if error:
         return error
     if kind != "guest":
-        return {"error": "This tool is for Meridian Circle members."}
+        return {"error": "This tool is for My Meridian members."}
 
     allowed = {
         "floor": {"high", "low", "any"},
@@ -284,7 +284,7 @@ def modify_my_booking(
     if error:
         return error
     if kind != "guest":
-        return {"error": "This tool is for Meridian Circle members."}
+        return {"error": "This tool is for My Meridian members."}
 
     booking, error = _own_booking(guest, confirmation_code)
     if error:
@@ -349,7 +349,7 @@ def cancel_my_booking(ctx: Context, confirmation_code: str) -> dict[str, Any]:
     if error:
         return error
     if kind != "guest":
-        return {"error": "This tool is for Meridian Circle members."}
+        return {"error": "This tool is for My Meridian members."}
 
     booking, error = _own_booking(guest, confirmation_code)
     if error:
@@ -381,7 +381,7 @@ def cancel_my_booking(ctx: Context, confirmation_code: str) -> dict[str, Any]:
 def request_late_checkout(ctx: Context, confirmation_code: str, until: str) -> dict[str, Any]:
     """Request a later check-out time on one of the signed-in guest's own bookings.
 
-    How late a guest may ask for depends on their Meridian Circle tier, so
+    How late a guest may ask for depends on their My Meridian tier, so
     which callers can reach this tool at all is decided from the tier claim
     at the gateway.
 
@@ -393,7 +393,7 @@ def request_late_checkout(ctx: Context, confirmation_code: str, until: str) -> d
     if error:
         return error
     if kind != "guest":
-        return {"error": "This tool is for Meridian Circle members."}
+        return {"error": "This tool is for My Meridian members."}
 
     booking, error = _own_booking(guest, confirmation_code)
     if error:
@@ -405,7 +405,7 @@ def request_late_checkout(ctx: Context, confirmation_code: str, until: str) -> d
     latest = TIER_LATE_CHECKOUT.get(guest["tier"])
     if latest is None:
         return {
-            "error": "Late check-out is a Meridian Circle benefit. Join the programme to request it.",
+            "error": "Late check-out is a My Meridian benefit. Join the programme to request it.",
             "tier": guest["tier"],
         }
     if requested > latest:
@@ -443,7 +443,7 @@ def request_suite_upgrade(ctx: Context, confirmation_code: str) -> dict[str, Any
     if error:
         return error
     if kind != "guest":
-        return {"error": "This tool is for Meridian Circle members."}
+        return {"error": "This tool is for My Meridian members."}
 
     booking, error = _own_booking(guest, confirmation_code)
     if error:
@@ -451,7 +451,7 @@ def request_suite_upgrade(ctx: Context, confirmation_code: str) -> dict[str, Any
     if guest["tier"] not in UPGRADE_TIERS:
         return {
             "error": (
-                "Suite upgrades on arrival are a Meridian Circle Platinum benefit."
+                "Suite upgrades on arrival are a My Meridian Platinum benefit."
             ),
             "tier": guest["tier"],
             "required_tier": "platinum",

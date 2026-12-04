@@ -60,8 +60,8 @@ Created by `scripts/seed-thunderid.sh`. The `sub` claim is the email.
 
 | Subject | Who | Tier / role |
 |---|---|---|
-| `alice@meridianhotels.com` | Alice Fernando | Silver |
-| `raj@meridianhotels.com` | Raj Mehta | Platinum |
+| `alice@abc.com` | Alice Fernando | Silver |
+| `raj@abc.com` | Raj Mehta | Platinum |
 | `frontdesk@meridianhotels.com` | Sam Okonkwo | Front desk staff |
 
 Alice and Raj show *same tools, different data*. Front desk shows

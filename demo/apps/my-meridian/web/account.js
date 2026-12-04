@@ -70,10 +70,10 @@
     const l = acct.loyalty || {};
     const first = (l.guest_name || me.name || "").split(" ")[0] || "there";
     $("whoName").textContent = l.guest_name || me.name || me.subject;
-    $("whoTier").textContent = l.tier_name ? l.tier_name.replace("Meridian Circle ", "") + " member" : "";
+    $("whoTier").textContent = l.tier_name ? l.tier_name.replace("My Meridian ", "") + " member" : "";
     $("welcome").textContent = `Welcome back, ${first}.`;
     $("welcomeSub").textContent = l.member_number
-      ? `Meridian Circle ${l.member_number} · member since ${fmtDate(l.member_since)}`
+      ? `Member ${l.member_number} · since ${fmtDate(l.member_since)}`
       : "";
 
     const upcoming = (acct.bookings || []).filter((b) => b.status === "confirmed" || b.status === "in_house");
@@ -87,7 +87,7 @@
       ? acct.bookings.map(stayCard).join("")
       : `<div class="md:col-span-3 border border-line p-8 text-center text-sm text-muted">No bookings on your account yet.</div>`;
 
-    $("circleTitle").textContent = l.tier_name || "Meridian Circle";
+    $("circleTitle").textContent = l.tier_name || "My Meridian";
     $("circleSub").textContent = l.next_tier
       ? `${(l.points_to_next_tier || 0).toLocaleString()} points to ${l.next_tier.replace(/^./, (c) => c.toUpperCase())}`
       : "You are at our highest tier.";
@@ -135,7 +135,7 @@
     $("whoName").textContent = me.name || me.subject;
     $("welcome").textContent = "Welcome.";
     $("welcomeSub").textContent =
-      acct.message || acct.error || "We could not find a Meridian Circle membership for this sign-in.";
+      acct.message || acct.error || "We could not find a My Meridian membership for this sign-in.";
     $("stays").hidden = true;
     $("more").hidden = true;
   }

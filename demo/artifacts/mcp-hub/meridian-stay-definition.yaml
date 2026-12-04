@@ -22,7 +22,7 @@
 - type: TOOL
   name: get_my_loyalty
   description: |-
-    Return the signed-in guest's Meridian Circle tier, points balance and benefits.
+    Return the signed-in guest's My Meridian tier, points balance and benefits.
 
     Includes how many points remain to the next tier.
   inputSchema:
@@ -142,7 +142,7 @@
   description: |-
     Request a later check-out time on one of the signed-in guest's own bookings.
 
-    How late a guest may ask for depends on their Meridian Circle tier, so
+    How late a guest may ask for depends on their My Meridian tier, so
     which callers can reach this tool at all is decided from the tier claim
     at the gateway.
 

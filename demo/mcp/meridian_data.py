@@ -177,7 +177,7 @@ RATE_PLANS: dict[str, dict[str, Any]] = {
     },
     "member": {
         "rate_plan": "member",
-        "name": "Meridian Circle Member",
+        "name": "My Meridian Member",
         "adjustment_pct": -10,
         "cancellation": "Free cancellation until 24 hours before arrival.",
         "prepayment": "None. Members only.",
@@ -327,7 +327,7 @@ LOYALTY_TIERS: dict[str, dict[str, Any]] = {
     },
     "silver": {
         "tier": "silver",
-        "name": "Meridian Circle Silver",
+        "name": "My Meridian Silver",
         "benefits": [
             "Member rate (10% off flexible)",
             "Late check-out to 13:00 subject to availability",
@@ -336,7 +336,7 @@ LOYALTY_TIERS: dict[str, dict[str, Any]] = {
     },
     "gold": {
         "tier": "gold",
-        "name": "Meridian Circle Gold",
+        "name": "My Meridian Gold",
         "benefits": [
             "Member rate (10% off flexible)",
             "Guaranteed late check-out to 14:00",
@@ -346,7 +346,7 @@ LOYALTY_TIERS: dict[str, dict[str, Any]] = {
     },
     "platinum": {
         "tier": "platinum",
-        "name": "Meridian Circle Platinum",
+        "name": "My Meridian Platinum",
         "benefits": [
             "Member rate (10% off flexible)",
             "Guaranteed late check-out to 16:00",
@@ -358,11 +358,11 @@ LOYALTY_TIERS: dict[str, dict[str, Any]] = {
 }
 
 GUESTS: dict[str, dict[str, Any]] = {
-    "alice@meridianhotels.com": {
-        "subject": "alice@meridianhotels.com",
+    "alice@abc.com": {
+        "subject": "alice@abc.com",
         "name": "Alice Fernando",
-        "email": "alice@meridianhotels.com",
-        "member_number": "MC-4471-9930",
+        "email": "alice@abc.com",
+        "member_number": "MM-4471-9930",
         "tier": "silver",
         "points": 18_420,
         "points_to_next_tier": 11_580,
@@ -376,11 +376,11 @@ GUESTS: dict[str, dict[str, Any]] = {
             "dietary": "vegetarian",
         },
     },
-    "raj@meridianhotels.com": {
-        "subject": "raj@meridianhotels.com",
+    "raj@abc.com": {
+        "subject": "raj@abc.com",
         "name": "Raj Mehta",
-        "email": "raj@meridianhotels.com",
-        "member_number": "MC-1180-2254",
+        "email": "raj@abc.com",
+        "member_number": "MM-1180-2254",
         "tier": "platinum",
         "points": 164_900,
         "points_to_next_tier": 0,
@@ -408,7 +408,7 @@ STAFF: dict[str, dict[str, Any]] = {
 BOOKINGS: dict[str, dict[str, Any]] = {
     "MER7Q42K": {
         "confirmation_code": "MER7Q42K",
-        "guest_subject": "alice@meridianhotels.com",
+        "guest_subject": "alice@abc.com",
         "guest_name": "Alice Fernando",
         "property": "MER-LON",
         "room_type": "deluxe",
@@ -425,7 +425,7 @@ BOOKINGS: dict[str, dict[str, Any]] = {
     },
     "MER338XB": {
         "confirmation_code": "MER338XB",
-        "guest_subject": "alice@meridianhotels.com",
+        "guest_subject": "alice@abc.com",
         "guest_name": "Alice Fernando",
         "property": "MER-CMB",
         "room_type": "standard",
@@ -442,7 +442,7 @@ BOOKINGS: dict[str, dict[str, Any]] = {
     },
     "MER9KD71": {
         "confirmation_code": "MER9KD71",
-        "guest_subject": "raj@meridianhotels.com",
+        "guest_subject": "raj@abc.com",
         "guest_name": "Raj Mehta",
         "property": "MER-NYC",
         "room_type": "executive_suite",
@@ -459,7 +459,7 @@ BOOKINGS: dict[str, dict[str, Any]] = {
     },
     "MER5TT06": {
         "confirmation_code": "MER5TT06",
-        "guest_subject": "raj@meridianhotels.com",
+        "guest_subject": "raj@abc.com",
         "guest_name": "Raj Mehta",
         "property": "MER-SIN",
         "room_type": "junior_suite",

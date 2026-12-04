@@ -3,15 +3,18 @@
 
     THUNDERID_URL=https://<idp-host>:8090 \\
     THUNDERID_CLIENT_ID=... THUNDERID_CLIENT_SECRET=... \\
-    DEMO_USER_PASSWORD=... python3 scripts/seed-thunderid.py
+    DEMO_USER_PASSWORD_FORMAT='{Name}@...' python3 scripts/seed-thunderid.py
 
 `make seed-identity` supplies those from Secrets Manager.
 
 What it makes, and why each matters to the demo:
 
-    alice@meridianhotels.com      no role       a Silver member
-    raj@meridianhotels.com        platinum      a Platinum member
+    alice@abc.com                 no role       a Silver member (a guest)
+    raj@abc.com                   platinum      a Platinum member (a guest)
     frontdesk@meridianhotels.com  front-desk    hotel staff
+
+Guests are on an outside domain and staff on the hotel's own, as they would
+be in life.
 
 The email addresses are the keys of the fixture data in demo/mcp/, so they
 are not free to change. Each user's `sub` attribute is set to the same
@@ -22,6 +25,13 @@ The two roles are what the gateway's mcp-authz policy on the Stay proxy
 checks: `platinum` unlocks the suite-upgrade tool, `front-desk` the staff
 tools. A user without the role is not told "no" by the tool; the tool is
 simply not there for them.
+
+It also creates the sign-in application for the My Meridian sample app
+("My Meridian Web": authorization code with PKCE, a client secret, and email
+and roles in the access token so the gateway can check them). ThunderID
+returns a client secret only once, at creation, so the script writes the new
+client id and secret straight into demo/apps/my-meridian/.env and never
+prints the secret. If the application already exists it is left alone.
 
 The client used here must be allowed ThunderID's `system` permission. The
 `resource` value is the built-in System resource server's identifier, which
@@ -43,17 +53,34 @@ import urllib.request
 BASE = os.environ.get("THUNDERID_URL", "").rstrip("/")
 CLIENT_ID = os.environ.get("THUNDERID_CLIENT_ID", "")
 CLIENT_SECRET = os.environ.get("THUNDERID_CLIENT_SECRET", "")
-PASSWORD = os.environ.get("DEMO_USER_PASSWORD", "")
+# Each demo user's password, as a format: {Name} is the part of the address
+# before the @ with a capital first letter ("Alice"), {name} the same in lower
+# case. Kept out of the repository because ThunderID is reachable from the
+# internet. DEMO_USER_PASSWORD (one password for everyone) still works.
+PASSWORD_FORMAT = os.environ.get("DEMO_USER_PASSWORD_FORMAT", "") or os.environ.get("DEMO_USER_PASSWORD", "")
+
+
+def password_for(email: str) -> str:
+    local = email.split("@")[0]
+    return PASSWORD_FORMAT.replace("{Name}", local.capitalize()).replace("{name}", local)
 SYSTEM_RESOURCE = os.environ.get("THUNDERID_SYSTEM_RESOURCE", "https://localhost:8090/mcp")
 
 USERS = [
     # email, given name, family name, role (or None)
-    ("alice@meridianhotels.com", "Alice", "Fernando", None),
-    ("raj@meridianhotels.com", "Raj", "Mehta", "platinum"),
+    ("alice@abc.com", "Alice", "Fernando", None),
+    ("raj@abc.com", "Raj", "Mehta", "platinum"),
     ("frontdesk@meridianhotels.com", "Sam", "Okonkwo", "front-desk"),
 ]
+APP_NAME = "My Meridian Web"
+REDIRECT_URIS = [u.strip() for u in os.environ.get(
+    "MY_MERIDIAN_REDIRECT_URIS", "http://localhost:8081/callback").split(",") if u.strip()]
+# Claims put in the tokens. `roles` and `email` in the ACCESS token are what
+# the gateway's mcp-authz policy and the Stay server read.
+TOKEN_ATTRIBUTES = ["email", "name", "given_name", "family_name", "roles"]
+APP_ENV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "demo", "apps", "my-meridian", ".env")
+
 ROLES = {
-    "platinum": "Meridian Circle Platinum member",
+    "platinum": "My Meridian Platinum member",
     "front-desk": "Meridian front desk staff",
 }
 
@@ -122,7 +149,8 @@ def listing(token: str, path: str, key: str) -> list[dict]:
 
 def main() -> None:
     for name, value in (("THUNDERID_URL", BASE), ("THUNDERID_CLIENT_ID", CLIENT_ID),
-                        ("THUNDERID_CLIENT_SECRET", CLIENT_SECRET), ("DEMO_USER_PASSWORD", PASSWORD)):
+                        ("THUNDERID_CLIENT_SECRET", CLIENT_SECRET),
+                        ("DEMO_USER_PASSWORD_FORMAT", PASSWORD_FORMAT)):
         if not value:
             die(f"{name} is not set")
 
@@ -148,7 +176,7 @@ def main() -> None:
         status, data = call("POST", "/users", token, body={
             "ouId": ou, "type": "Person",
             "attributes": {"username": email, "email": email, "given_name": given, "family_name": family,
-                           "name": f"{given} {family}", "sub": email, "password": PASSWORD}})
+                           "name": f"{given} {family}", "sub": email, "password": password_for(email)}})
         if status not in (200, 201):
             die(f"creating {email} failed ({status}): {json.dumps(data)[:200]}")
         user_ids[email] = data["id"]
@@ -182,6 +210,65 @@ def main() -> None:
         if status not in (200, 201, 204):
             die(f"assigning {role} to {email} failed ({status}): {json.dumps(data)[:200]}")
         print(f"   assigned {email} -> {role}")
+
+    print("== sign-in application")
+    apps = {a["name"]: a for a in listing(token, "/applications", "applications")}
+    if APP_NAME in apps:
+        print(f"   exists   {APP_NAME} (client id {apps[APP_NAME].get('clientId')})")
+    else:
+        flows = {a.get("authFlowId") for a in apps.values() if a.get("name") != "Console" and a.get("authFlowId")}
+        body = {
+            "name": APP_NAME,
+            "description": "Sign-in for the My Meridian sample app",
+            "ouId": ou,
+            "type": "browser",
+            "allowedUserTypes": ["Person"],
+            "inboundAuthConfig": [{"type": "oauth2", "config": {
+                "redirectUris": REDIRECT_URIS,
+                "postLogoutRedirectUris": [u.rsplit("/", 1)[0] + "/" for u in REDIRECT_URIS],
+                "grantTypes": ["authorization_code", "refresh_token"],
+                "responseTypes": ["code"],
+                "tokenEndpointAuthMethod": "client_secret_basic",
+                "pkceRequired": True,
+                "publicClient": False,
+                "token": {
+                    "accessToken": {"userConfig": {"validityPeriod": 3600, "attributes": TOKEN_ATTRIBUTES}},
+                    "idToken": {"validityPeriod": 3600, "userAttributes": TOKEN_ATTRIBUTES},
+                    "refreshToken": {"validityPeriod": 86400},
+                },
+                "userInfo": {"responseType": "JSON", "userAttributes": TOKEN_ATTRIBUTES},
+                "scopeClaims": {"email": ["email"], "profile": ["name", "family_name", "given_name"],
+                                "roles": ["roles"]},
+            }}],
+        }
+        if len(flows) == 1:
+            body["authFlowId"] = flows.pop()
+        status, data = call("POST", "/applications", token, body=body)
+        if status not in (200, 201):
+            die(f"creating {APP_NAME} failed ({status}): {json.dumps(data)[:400]}")
+        cfg = (data.get("inboundAuthConfig") or [{}])[0].get("config") or {}
+        client_id = cfg.get("clientId") or data.get("clientId")
+        client_secret = cfg.get("clientSecret") or data.get("clientSecret")
+        print(f"   created  {APP_NAME} (client id {client_id})")
+        if not client_secret:
+            print("   !! no client secret came back; regenerate one in the console")
+        elif os.path.exists(APP_ENV_FILE):
+            import re
+            text = open(APP_ENV_FILE).read()
+            for key, value in (("OIDC_CLIENT_ID", client_id), ("OIDC_CLIENT_SECRET", client_secret)):
+                if re.search(rf"^{key}=.*$", text, flags=re.M):
+                    text = re.sub(rf"^{key}=.*$", lambda m: f"{key}={value}", text, flags=re.M)
+                else:
+                    text += f"\n{key}={value}\n"
+            with open(APP_ENV_FILE, "w") as f:
+                f.write(text)
+            os.chmod(APP_ENV_FILE, 0o600)
+            print("   wrote the client id and secret to demo/apps/my-meridian/.env")
+        else:
+            out = os.path.abspath(APP_ENV_FILE) + ".oidc"
+            with open(os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+                f.write(f"OIDC_CLIENT_ID={client_id}\nOIDC_CLIENT_SECRET={client_secret}\n")
+            print(f"   wrote the client id and secret to {out} (copy them into .env)")
 
     print("\nok")
 

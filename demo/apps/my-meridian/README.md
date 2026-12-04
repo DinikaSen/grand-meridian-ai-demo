@@ -111,8 +111,8 @@ login and the best beat is silently missing.
 **Three users**, whose `sub` claims must match the fixture data in
 `demo/mcp/meridian_data.py`:
 
-- `alice@meridianhotels.com` — Silver
-- `raj@meridianhotels.com` — Platinum
+- `alice@abc.com` — Silver
+- `raj@abc.com` — Platinum
 - `frontdesk@meridianhotels.com` — front desk staff
 
 Sessions are in memory. Restarting signs everyone out, which for a demo is a
