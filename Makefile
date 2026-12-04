@@ -28,7 +28,7 @@ register:      ## register the gateway with the control plane (single-use token)
 # --- demo content ------------------------------------------------------------
 mcp:           ## build and start the four Meridian MCP servers on the VM
 	bash scripts/deploy-mcp.sh
-apps:          ## build and start the two sample apps on the VM (ports 8445, 8446)
+apps:          ## build and start the three sample apps on the VM (ports 8445 to 8447)
 	bash scripts/deploy-apps.sh
 moesif-synth:  ## install the synthetic Moesif traffic job on the VM (every 15 minutes)
 	bash scripts/deploy-moesif-synth.sh

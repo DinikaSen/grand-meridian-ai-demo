@@ -1,19 +1,16 @@
-"""The Meridian Hotels chat page — the pages in web/, and the one backend call
-they make.
+"""The Meridian Hotels page that talks to the Agent Manager agents.
 
-The browser never talks to the agents. It posts each message to this app at
-api/chat/<agent>, and this app calls the agent. That is what lets the two
-agents require a ThunderID token on their endpoints: this app has its own
-identity in Agent Manager (the AMP_AGENTID_* variables are injected at deploy
-time), exchanges it for a token, and presents that. No API key exists
-anywhere, and nothing but an identity Agent Manager issued can call the
-agents.
+A web app, not an agent. It serves the pages in web/ and makes the one backend
+call they need: the browser posts each message to api/chat/<agent>, and this
+app calls that agent on Agent Manager.
+
+The agents require a ThunderID token on their endpoints. This app is an
+application registered in the Agent Manager environment's ThunderID; it signs
+in with its client ID and secret (client credentials) and presents the token.
+No API key exists anywhere, and the browser never sees a credential.
 
 Which agent a message goes to is chosen by the person using the page. This
 app forwards; it does not route, read or change the conversation.
-
-Deployed as its own Agent Manager component in the same project as the
-agents. Not an agent in any real sense.
 """
 
 from __future__ import annotations
@@ -30,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-log = logging.getLogger("concierge-chat")
+log = logging.getLogger("agents-chat")
 
 # Public address the agents are served under, e.g.
 # https://default-default.agents.<domain>. Each agent is <base>/<name>/chat.
@@ -47,13 +44,14 @@ _token_lock = threading.Lock()
 
 
 def _agent_token(force: bool = False) -> str | None:
-    """A ThunderID access token for this app's own identity, cached until
-    shortly before it expires. None when the identity variables are absent,
-    which is the case when running outside Agent Manager."""
+    """An access token for this application, cached until shortly before it
+    expires. None when no client is configured, in which case the agents are
+    called without a token (only useful against agents with no endpoint
+    security, for local development)."""
     global _token, _token_expires_at
-    client_id = os.environ.get("AMP_AGENTID_CLIENT_ID")
-    client_secret = os.environ.get("AMP_AGENTID_CLIENT_SECRET")
-    endpoint = os.environ.get("AMP_AGENTID_TOKEN_ENDPOINT")
+    client_id = os.environ.get("OAUTH_CLIENT_ID")
+    client_secret = os.environ.get("OAUTH_CLIENT_SECRET")
+    endpoint = os.environ.get("OAUTH_TOKEN_URL")
     if not (client_id and client_secret and endpoint):
         return None
     with _token_lock:
@@ -69,11 +67,11 @@ def _agent_token(force: bool = False) -> str | None:
         body = resp.json()
         _token = body["access_token"]
         _token_expires_at = time.monotonic() + max(int(body.get("expires_in") or 300) - TOKEN_REFRESH_SKEW_S, 0)
-        log.info("obtained a token for the chat page identity")
+        log.info("obtained an access token for the application")
         return _token
 
 
-app = FastAPI(title="Meridian Hotels Concierge Chat")
+app = FastAPI(title="Meridian Hotels Agents Chat")
 
 
 class ChatRequest(BaseModel):
@@ -87,7 +85,7 @@ def health() -> dict[str, Any]:
     return {
         "ok": True,
         "agents_base_configured": bool(AGENTS_BASE),
-        "identity_configured": bool(os.environ.get("AMP_AGENTID_CLIENT_ID")),
+        "identity_configured": bool(os.environ.get("OAUTH_CLIENT_ID")),
     }
 
 
@@ -121,12 +119,10 @@ async def chat(agent: str, req: ChatRequest) -> dict[str, Any]:
     return resp.json()
 
 
-# Registered last, so the routes above win. html=True serves index.html for "/"
-# and lets relative paths resolve whatever prefix the gateway routes this
-# component under.
+# Registered last, so the routes above win. html=True serves index.html for "/".
 app.mount("/", StaticFiles(directory="web", html=True), name="static")
 
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8082")))

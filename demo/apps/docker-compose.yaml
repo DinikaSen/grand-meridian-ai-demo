@@ -1,13 +1,14 @@
-# The two sample apps, as deployed on the demo VM.
+# The three sample apps, as deployed on the demo VM.
 #
 #   hotel-site    the public Meridian Hotels site with the concierge   :8445
 #   my-meridian   the same site after signing in                       :8446
+#   agents-chat   the hotel page that talks to the Agent Manager agents :8447
 #
 # Both serve HTTPS themselves with the demo's Let's Encrypt certificate, on
 # the gateway's hostname. No new DNS names and no reverse proxy: one more
 # moving part would be one more thing to renew and one more thing to break.
 #
-# Driven by scripts/deploy-apps.sh, which writes the two .env files and
+# Driven by scripts/deploy-apps.sh, which writes the .env files and
 # ./certs beside this file. Do not run it by hand without those.
 #
 # extra_hosts: the apps call the gateway and ThunderID by their public names
@@ -41,4 +42,15 @@ services:
     ports:
       - "8446:8081"
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8081",
+              "--ssl-certfile", "/certs/cert.pem", "--ssl-keyfile", "/certs/key.pem"]
+
+  # Calls the agents on Agent Manager, which run on another VM and are reached
+  # by their public names, so the extra_hosts above play no part for it.
+  agents-chat:
+    <<: *app
+    build: ./agents-chat
+    env_file: ./agents-chat.env
+    ports:
+      - "8447:8082"
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8082",
               "--ssl-certfile", "/certs/cert.pem", "--ssl-keyfile", "/certs/key.pem"]

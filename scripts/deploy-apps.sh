@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Deploys the two sample apps onto the demo VM.
+# Deploys the three sample apps onto the demo VM.
 # Run from your machine:  make apps
 #
 #   https://$HOST_GW:8445   the Meridian Hotels site with the concierge
 #   https://$HOST_GW:8446   My Meridian, the same site after signing in
+#   https://$HOST_GW:8447   the hotel page that talks to the Agent Manager agents
 #
-# Rerunnable: it rebuilds both images and recreates both containers, which
+# Rerunnable: it rebuilds the images and recreates the containers, which
 # also clears their in-memory conversations and sessions.
 #
 # The apps' settings come from the .env files you already use to run them
@@ -22,8 +23,9 @@ cd "$(dirname "$0")/.." && source ./env.sh
 
 SITE_URL="https://$HOST_GW:8445"
 ACCOUNT_URL="https://$HOST_GW:8446"
+AGENTS_CHAT_URL="https://$HOST_GW:8447"
 
-for app in chat-agent my-meridian; do
+for app in chat-agent my-meridian agents-chat; do
   [[ -f "demo/apps/$app/.env" ]] || { echo "demo/apps/$app/.env is missing; copy .env.example and fill it in" >&2; exit 1; }
 done
 
@@ -44,17 +46,20 @@ PY
 
 echo "== stage"
 STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
-for app in chat-agent my-meridian; do
+for app in chat-agent my-meridian agents-chat; do
   mkdir -p "$STAGE/$app"
-  cp -r "demo/apps/$app/app" "demo/apps/$app/web" "demo/apps/$app/prompts.json" \
+  cp -r "demo/apps/$app/app" "demo/apps/$app/web" \
         "demo/apps/$app/requirements.txt" "demo/apps/$app/Dockerfile" "demo/apps/$app/.dockerignore" "$STAGE/$app/"
+  # Only the two concierge apps have suggested prompts.
+  [[ -f "demo/apps/$app/prompts.json" ]] && cp "demo/apps/$app/prompts.json" "$STAGE/$app/"
   find "$STAGE/$app" -name __pycache__ -type d -prune -exec rm -r {} +
 done
 cp demo/apps/docker-compose.yaml scripts/_apps-remote.sh scripts/deploy-certs.sh "$STAGE/"
 
 ( umask 077
   cp demo/apps/chat-agent/.env "$STAGE/chat-agent.env"
-  cp demo/apps/my-meridian/.env "$STAGE/my-meridian.env" )
+  cp demo/apps/my-meridian/.env "$STAGE/my-meridian.env"
+  cp demo/apps/agents-chat/.env "$STAGE/agents-chat.env" )
 
 # What differs on the VM.
 #   - the gateway controller is on the same host, so no SSH tunnel
@@ -68,6 +73,7 @@ set_kv "$STAGE/my-meridian.env" OIDC_REDIRECT_URI "$ACCOUNT_URL/callback"
 set_kv "$STAGE/my-meridian.env" COOKIE_SECURE true
 set_kv "$STAGE/my-meridian.env" HOTEL_SITE_URL "$SITE_URL"
 set_kv "$STAGE/my-meridian.env" GATEWAY_CONTROLLER_URL "http://host.docker.internal:9090"
+set_kv "$STAGE/agents-chat.env" PORT 8082
 
 echo "== upload"
 scripts/ssh.sh open
@@ -87,6 +93,7 @@ cat <<EOF
 
    Hotel site    $SITE_URL
    My Meridian   $ACCOUNT_URL
+   Agents chat   $AGENTS_CHAT_URL   $AGENTS_CHAT_URL/compare.html
    Inspectors    $SITE_URL/demo   $ACCOUNT_URL/demo
 
 EOF

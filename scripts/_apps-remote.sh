@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs ON THE VM. Builds and starts the two sample apps.
+# Runs ON THE VM. Builds and starts the three sample apps.
 # Driven by scripts/deploy-apps.sh — do not run this by hand.
 #
 # Expects the staged files in /opt/wso2/_stage-apps and HOST_GW, HOST_IDP and
@@ -11,12 +11,13 @@ STAGE=/opt/wso2/_stage-apps
 APPS=/opt/wso2/meridian-apps
 
 mkdir -p "$APPS/certs"
-rm -rf "$APPS/chat-agent" "$APPS/my-meridian"
-cp -r "$STAGE/chat-agent" "$STAGE/my-meridian" "$APPS/"
+rm -rf "$APPS/chat-agent" "$APPS/my-meridian" "$APPS/agents-chat"
+cp -r "$STAGE/chat-agent" "$STAGE/my-meridian" "$STAGE/agents-chat" "$APPS/"
 install -m 644 "$STAGE/docker-compose.yaml" "$APPS/docker-compose.yaml"
 ( umask 077
   install -m 600 "$STAGE/chat-agent.env"  "$APPS/chat-agent.env"
   install -m 600 "$STAGE/my-meridian.env" "$APPS/my-meridian.env"
+  install -m 600 "$STAGE/agents-chat.env" "$APPS/agents-chat.env"
   { echo "COMPOSE_PROJECT_NAME=${DEMO}-apps"; echo "HOST_GW=$HOST_GW"; echo "HOST_IDP=$HOST_IDP"; } > "$APPS/.env" )
 
 echo "== certificate"
@@ -35,7 +36,7 @@ docker compose ps --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
 
 echo "== health"
 failed=0
-for spec in "hotel-site:8445" "my-meridian:8446"; do
+for spec in "hotel-site:8445" "my-meridian:8446" "agents-chat:8447"; do
   name=${spec%%:*}; port=${spec##*:}
   body=""
   for _ in $(seq 1 15); do

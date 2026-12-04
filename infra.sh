@@ -79,8 +79,9 @@ fi
 # discovery document, so it has to be reachable from outside.
 # 9243 (Platform API) stays CLOSED: every caller reaches it over the Docker
 # bridge via extra_hosts, so it never needs to be exposed.
-# 8445 and 8446 are the two sample apps (the hotel site and My Meridian).
-for p in 8443 9643 9543 8090 8445 8446; do
+# 8445, 8446 and 8447 are the sample apps (the hotel site, My Meridian and the
+# page that talks to the Agent Manager agents).
+for p in 8443 9643 9543 8090 8445 8446 8447; do
   aws ec2 authorize-security-group-ingress --group-id "$SG" --protocol tcp --port $p \
     --cidr 0.0.0.0/0 >/dev/null 2>&1 || true
 done
