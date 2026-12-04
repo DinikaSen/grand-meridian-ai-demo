@@ -93,7 +93,7 @@ cat <<EOF
 
    Hotel site    $SITE_URL
    My Meridian   $ACCOUNT_URL
-   Agents chat   $AGENTS_CHAT_URL   $AGENTS_CHAT_URL/compare.html
+   Agents chat   $AGENTS_CHAT_URL
    Inspectors    $SITE_URL/demo   $ACCOUNT_URL/demo
 
 EOF

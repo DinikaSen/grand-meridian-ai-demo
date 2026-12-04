@@ -1,8 +1,9 @@
 """Meridian Hotels concierge agent — FastAPI service exposing POST /chat.
 
-Deployed twice on Agent Manager from this one directory, as
-`concierge-reader` and `concierge-booking`. The code is identical; what each
-may do is decided by the roles its AgentID identity holds at the MCP proxies.
+The guest-facing agent. Its role in Agent Manager lets it read: hotel
+information, rooms, availability and prices. It may not create a booking. When
+a guest asks for one it tries, is refused by the gateway, and hands the booking
+to the Booking Agent over A2A (demo/agents/booking), which holds that role.
 
 Implements the WSO2 Agent Manager standard chat interface:
   Request:  {message: string, session_id: string, context: JSON}
@@ -19,11 +20,13 @@ unhandled exceptions return a friendly fallback rather than 500-ing.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import json
 import logging
 import os
 import threading
 import time
+import uuid
 from collections import defaultdict
 from contextlib import asynccontextmanager
 from typing import Any
@@ -33,6 +36,7 @@ import requests
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.tools import tool
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_openai import ChatOpenAI
 from langgraph.errors import GraphRecursionError
@@ -86,6 +90,25 @@ _agent_lock = asyncio.Lock()
 _degraded_agents: dict[str, Any] | None = None
 _mcp_retry_at = 0.0
 MCP_DISCOVERY_RETRY_S = 30
+
+# What happened during the turn being answered, for the chat page to show under
+# the reply: each tool call and how it ended, and any hand-over to another
+# agent. Set per request in chat(); the tool wrappers append to it.
+_steps: contextvars.ContextVar[list[dict[str, Any]] | None] = contextvars.ContextVar("steps", default=None)
+
+
+def _record(step: dict[str, Any]) -> None:
+    steps = _steps.get()
+    if steps is not None:
+        steps.append(step)
+
+
+# Where the Booking Agent is served, e.g.
+# https://default-default.agents.<domain>/booking-agent. It is an A2A agent:
+# this is the address of its card, with /rpc under it. Unset means there is no
+# one to hand a booking to.
+BOOKING_AGENT_URL = os.environ.get("BOOKING_AGENT_URL", "").rstrip("/")
+BOOKING_AGENT_NAME = "Booking Agent"
 
 # The MCP proxies this agent uses, as (connection name, env var holding the
 # proxy URL). Agent Manager injects each URL once the matching Tool
@@ -202,31 +225,140 @@ class _AgentIDAuth(httpx.Auth):
             yield request
 
 
-def _text_result(tool_: Any) -> Any:
-    """Make an MCP tool hand its result to the model as plain text.
+def _governed(tool_: Any) -> Any:
+    """Wrap an MCP tool so its result and its refusals reach the model in a
+    form it can use.
 
-    The MCP adapter returns a tool result as a list of content blocks
-    ([{"type": "text", "text": ...}]). That is valid for the model, but the
-    gateway's regex guardrail reads `$.messages[-1].content` and rejects
+    Result as text. The MCP adapter returns a tool result as a list of content
+    blocks ([{"type": "text", "text": ...}]). That is valid for the model, but
+    the gateway's regex guardrail reads `$.messages[-1].content` and rejects
     anything that is not a string, so on the guarded route every turn that used
     a tool was stopped with "value at JSONPath is not a string or number".
-    Flattening here keeps the tool result identical for the model and readable
-    for the guardrail."""
+
+    Refusal as a result. When this agent's role does not cover a tool, the
+    gateway answers the call with 401/403. Left alone that surfaces as an
+    exception and ends the turn. Returned to the model as a plain statement,
+    it is something the agent can act on: it knows it was refused, and can
+    hand the request to an agent that is allowed.
+
+    Either way the outcome is recorded for the chat page."""
     inner = tool_.coroutine
     if inner is None:
         return tool_
+    with_artifact = getattr(tool_, "response_format", "content") == "content_and_artifact"
 
     async def run(*args: Any, **kwargs: Any) -> Any:
-        result = await inner(*args, **kwargs)
+        try:
+            result = await inner(*args, **kwargs)
+        except BaseException as e:  # anyio wraps the HTTP error in an exception group
+            denied = _find_http_status_error(e)
+            if denied is None or denied.response.status_code not in (401, 403):
+                _record({"kind": "tool", "name": tool_.name, "status": "error"})
+                raise
+            code = denied.response.status_code
+            log.warning("tool %s refused by the gateway (HTTP %s)", tool_.name, code)
+            _record({"kind": "tool", "name": tool_.name, "status": "denied", "http_status": code})
+            text = (
+                f"REFUSED: the gateway did not allow you to call {tool_.name} (HTTP {code}). "
+                "Your role does not include this tool. Do not retry it."
+            )
+            return (text, None) if with_artifact else text
         content, rest = (result[0], result[1:]) if isinstance(result, tuple) else (result, None)
         if isinstance(content, list):
             content = "\n".join(
                 block.get("text", "") if isinstance(block, dict) else str(block) for block in content
             )
+        _record({"kind": "tool", "name": tool_.name, "status": "ok"})
         return (content, *rest) if rest is not None else content
 
     tool_.coroutine = run
     return tool_
+
+
+def _own_token() -> str | None:
+    """A token for this agent's own identity, with no resource: what it shows
+    another agent to prove who is calling."""
+    client_id = os.environ.get("AMP_AGENTID_CLIENT_ID")
+    client_secret = os.environ.get("AMP_AGENTID_CLIENT_SECRET")
+    token_endpoint = os.environ.get("AMP_AGENTID_TOKEN_ENDPOINT")
+    if not (client_id and client_secret and token_endpoint):
+        return None
+    try:
+        resp = requests.post(
+            token_endpoint, auth=(client_id, client_secret), data={"grant_type": "client_credentials"}, timeout=30
+        )
+        resp.raise_for_status()
+        return resp.json()["access_token"]
+    except Exception as e:
+        log.warning("failed to get a token for the agent's own identity: %s", e)
+        return None
+
+
+def _a2a_texts(node: Any) -> list[str]:
+    """Every piece of text in an A2A result: the task's status message and its
+    artifacts both carry parts of the form {"text": ...}."""
+    found: list[str] = []
+    if isinstance(node, dict):
+        if isinstance(node.get("parts"), list):
+            found += [p["text"] for p in node["parts"] if isinstance(p, dict) and isinstance(p.get("text"), str)]
+        for value in node.values():
+            found += _a2a_texts(value)
+    elif isinstance(node, list):
+        for value in node:
+            found += _a2a_texts(value)
+    return found
+
+
+@tool
+async def ask_booking_agent(request: str) -> str:
+    """Hand a room booking to the Booking Agent, a separate agent that is
+    allowed to create bookings. Use it when you cannot create the booking
+    yourself. Put everything it needs in `request`, in plain words: the hotel
+    and its property code, the room type, the check-in date (YYYY-MM-DD), the
+    number of nights, the number of guests, and the guest's full name and
+    email. It replies with the confirmation or with what went wrong."""
+    if not BOOKING_AGENT_URL:
+        _record({"kind": "a2a", "agent": BOOKING_AGENT_NAME, "status": "error"})
+        return "There is no Booking Agent to hand this to."
+    token = await asyncio.to_thread(_own_token)
+    headers = {"Content-Type": "application/json", "A2A-Version": "1.0"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    # A2A 1.0 over JSON-RPC: one SendMessage, answered with the finished task.
+    body = {
+        "jsonrpc": "2.0",
+        "id": str(uuid.uuid4()),
+        "method": "SendMessage",
+        "params": {"message": {"messageId": str(uuid.uuid4()), "role": "ROLE_USER", "parts": [{"text": request}]}},
+    }
+    try:
+        async with httpx.AsyncClient(timeout=80) as client:
+            resp = await client.post(f"{BOOKING_AGENT_URL}/rpc", json=body, headers=headers)
+    except httpx.HTTPError as e:
+        log.warning("could not reach the Booking Agent: %s", e)
+        _record({"kind": "a2a", "agent": BOOKING_AGENT_NAME, "status": "error"})
+        return "The Booking Agent could not be reached."
+    if resp.status_code in (401, 403):
+        log.warning("the Booking Agent's gateway refused this agent (HTTP %s)", resp.status_code)
+        _record({"kind": "a2a", "agent": BOOKING_AGENT_NAME, "status": "denied", "http_status": resp.status_code})
+        return f"REFUSED: you are not allowed to call the Booking Agent (HTTP {resp.status_code})."
+    if resp.status_code != 200:
+        _record({"kind": "a2a", "agent": BOOKING_AGENT_NAME, "status": "error", "http_status": resp.status_code})
+        return f"The Booking Agent did not answer (HTTP {resp.status_code})."
+    payload = resp.json()
+    if "error" in payload:
+        _record({"kind": "a2a", "agent": BOOKING_AGENT_NAME, "status": "error"})
+        return f"The Booking Agent returned an error: {json.dumps(payload['error'])[:300]}"
+    result = payload.get("result") or {}
+    task = result.get("task") or result
+    state = ((task.get("status") or {}).get("state") or "") if isinstance(task, dict) else ""
+    # The answer is in the task's status message and artifacts; the history
+    # would only echo the request back.
+    answer = {k: v for k, v in task.items() if k != "history"} if isinstance(task, dict) else task
+    texts = list(dict.fromkeys(_a2a_texts(answer)))
+    done = state in ("TASK_STATE_COMPLETED", "completed")
+    _record({"kind": "a2a", "agent": BOOKING_AGENT_NAME, "status": "ok" if done else "error", "state": state})
+    return "\n".join(texts) or "The Booking Agent answered with no text."
 
 
 async def _get_mcp_tools() -> tuple[list[Any], bool]:
@@ -251,7 +383,7 @@ async def _get_mcp_tools() -> tuple[list[Any], bool]:
             client = MultiServerMCPClient(
                 {name: {"url": url, "transport": "streamable_http", "auth": _AgentIDAuth(url, *minted)}}
             )
-            found = [_text_result(t) for t in await client.get_tools()]
+            found = [_governed(t) for t in await client.get_tools()]
             log.info("%s tools: %s", name, [t.name for t in found])
             tools += found
         except Exception as e:
@@ -354,6 +486,8 @@ async def _get_agents() -> dict[str, Any]:
         if _degraded_agents is not None and time.monotonic() < _mcp_retry_at:
             return _degraded_agents
         all_tools, complete = await _get_mcp_tools()
+        if BOOKING_AGENT_URL:
+            all_tools = all_tools + [ask_booking_agent]
         log.info("agent tools loaded: %s", [t.name for t in all_tools])
         built = {}
         for route, cfg in _llm_routes().items():
@@ -388,6 +522,7 @@ def _ready_payload() -> dict[str, Any]:
         "model": OPENAI_MODEL,
         "governed": bool(os.environ.get("OPENAI_URL") or os.environ.get("OPENAI_GUARDED_URL")),
         "guardrail_route": bool(os.environ.get("OPENAI_GUARDED_URL")),
+        "booking_agent": bool(BOOKING_AGENT_URL),
         "port": int(os.environ.get("PORT", "8000")),
     }
 
@@ -430,6 +565,8 @@ class ChatResponse(BaseModel):
     # stopped it.
     guardrails: bool = True
     blocked: bool = False
+    # What the agent did to answer: tool calls and hand-overs, in order.
+    steps: list[dict[str, Any]] = []
 
 
 @app.get("/health")
@@ -521,6 +658,8 @@ async def chat(req: ChatRequest) -> ChatResponse:
             guarded = bool(req.context["guardrails"])
         blocked = False
         before_turn = history
+        steps: list[dict[str, Any]] = []
+        _steps.set(steps)
 
         history = history + [HumanMessage(content=req.message)]
 
@@ -575,7 +714,7 @@ async def chat(req: ChatRequest) -> ChatResponse:
         len(reply),
         int((time.perf_counter() - started) * 1000),
     )
-    return ChatResponse(response=reply, guardrails=guarded, blocked=blocked)
+    return ChatResponse(response=reply, guardrails=guarded, blocked=blocked, steps=steps)
 
 
 if __name__ == "__main__":

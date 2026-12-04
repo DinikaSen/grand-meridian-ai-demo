@@ -1,4 +1,4 @@
-"""The Meridian Hotels page that talks to the Agent Manager agents.
+"""The Meridian Hotels page that talks to the Concierge Agent on Agent Manager.
 
 A web app, not an agent. It serves the pages in web/ and makes the one backend
 call they need: the browser posts each message to api/chat/<agent>, and this
@@ -9,8 +9,9 @@ application registered in the Agent Manager environment's ThunderID; it signs
 in with its client ID and secret (client credentials) and presents the token.
 No API key exists anywhere, and the browser never sees a credential.
 
-Which agent a message goes to is chosen by the person using the page. This
-app forwards; it does not route, read or change the conversation.
+This app forwards; it does not route, read or change the conversation. What
+the agent does with a message — including handing a booking to the Booking
+Agent — happens on Agent Manager.
 """
 
 from __future__ import annotations
@@ -32,7 +33,9 @@ log = logging.getLogger("agents-chat")
 # Public address the agents are served under, e.g.
 # https://default-default.agents.<domain>. Each agent is <base>/<name>/chat.
 AGENTS_BASE = os.environ.get("AGENTS_BASE", "").rstrip("/")
-AGENTS = {"reader": "concierge-reader", "booking": "concierge-booking"}
+# The one agent the page talks to. The Booking Agent is not here on purpose: it
+# is reached only by the Concierge Agent, over A2A.
+AGENTS = {"concierge": "concierge-agent"}
 
 # Refresh this long before the token's stated expiry, so one is never sent
 # that expires in flight.
