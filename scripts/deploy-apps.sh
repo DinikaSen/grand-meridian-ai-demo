@@ -4,7 +4,7 @@
 #
 #   https://$HOST_GW:8445   the Meridian Hotels site with the concierge
 #   https://$HOST_GW:8446   My Meridian, the same site after signing in
-#   https://$HOST_GW:8447   the hotel page that talks to the Agent Manager agents
+#   https://$HOST_AGENTS_CHAT:8447   the hotel page that talks to the Agent Manager agents
 #
 # Rerunnable: it rebuilds the images and recreates the containers, which
 # also clears their in-memory conversations and sessions.
@@ -23,7 +23,7 @@ cd "$(dirname "$0")/.." && source ./env.sh
 
 SITE_URL="https://$HOST_GW:8445"
 ACCOUNT_URL="https://$HOST_GW:8446"
-AGENTS_CHAT_URL="https://$HOST_GW:8447"
+AGENTS_CHAT_URL="https://$HOST_AGENTS_CHAT:8447"
 
 for app in chat-agent my-meridian agents-chat; do
   [[ -f "demo/apps/$app/.env" ]] || { echo "demo/apps/$app/.env is missing; copy .env.example and fill it in" >&2; exit 1; }

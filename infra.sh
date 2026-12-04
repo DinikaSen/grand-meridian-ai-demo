@@ -178,16 +178,16 @@ echo "== dns"
 if [[ -n "${ROUTE53_ZONE_ID:-}" ]]; then
   # UPSERT, so re-running after the IP changes just corrects the records.
   CHANGES=""
-  for h in "$HOST_PORTAL" "$HOST_WS" "$HOST_GW" "$HOST_IDP"; do
+  for h in "$HOST_PORTAL" "$HOST_WS" "$HOST_GW" "$HOST_IDP" "$HOST_AGENTS_CHAT"; do
     CHANGES="$CHANGES{\"Action\":\"UPSERT\",\"ResourceRecordSet\":{\"Name\":\"$h\",\"Type\":\"A\",\"TTL\":60,\"ResourceRecords\":[{\"Value\":\"$IP\"}]}},"
   done
   aws route53 change-resource-record-sets --hosted-zone-id "$ROUTE53_ZONE_ID" \
     --change-batch "{\"Comment\":\"$DEMO\",\"Changes\":[${CHANGES%,}]}" \
     --query 'ChangeInfo.Status' --output text
-  for h in "$HOST_PORTAL" "$HOST_WS" "$HOST_GW" "$HOST_IDP"; do echo "   $h -> $IP"; done
+  for h in "$HOST_PORTAL" "$HOST_WS" "$HOST_GW" "$HOST_IDP" "$HOST_AGENTS_CHAT"; do echo "   $h -> $IP"; done
 else
   echo "   ROUTE53_ZONE_ID not set in env.sh — create these A records yourself:"
-  for h in "$HOST_PORTAL" "$HOST_WS" "$HOST_GW" "$HOST_IDP"; do echo "     $h -> $IP"; done
+  for h in "$HOST_PORTAL" "$HOST_WS" "$HOST_GW" "$HOST_IDP" "$HOST_AGENTS_CHAT"; do echo "     $h -> $IP"; done
 fi
 
 cat <<SUMMARY

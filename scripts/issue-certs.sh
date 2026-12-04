@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Issues one Let's Encrypt certificate covering all four demo hostnames, and
+# Issues one Let's Encrypt certificate covering all five demo hostnames, and
 # installs the deploy hook so renewals reach the containers.
 #
 #   make certs
@@ -15,7 +15,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.." && source ./env.sh && source ./versions.env
 
 CERT_NAME="$DEMO"
-HOSTS=("$HOST_PORTAL" "$HOST_WS" "$HOST_GW" "$HOST_IDP")
+HOSTS=("$HOST_PORTAL" "$HOST_WS" "$HOST_GW" "$HOST_IDP" "$HOST_AGENTS_CHAT")
 
 echo "== dns (informational: DNS-01 does not require these)"
 IP=$(aws ec2 describe-instances --filters "Name=tag:Name,Values=$DEMO-vm" \
@@ -52,7 +52,7 @@ for h in "${HOSTS[@]}"; do DOMAIN_ARGS="$DOMAIN_ARGS -d $h"; done
 
 scripts/ssh.sh "sudo certbot certonly --dns-route53 \
   --non-interactive --agree-tos --cert-name $CERT_NAME -m $ACME_EMAIL \
-  $DOMAIN_ARGS --keep-until-expiring"
+  $DOMAIN_ARGS --keep-until-expiring --expand"
 
 scripts/ssh.sh "sudo openssl x509 -noout -subject -ext subjectAltName -enddate \
   -in /etc/letsencrypt/live/$CERT_NAME/fullchain.pem"
