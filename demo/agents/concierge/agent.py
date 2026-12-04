@@ -202,6 +202,33 @@ class _AgentIDAuth(httpx.Auth):
             yield request
 
 
+def _text_result(tool_: Any) -> Any:
+    """Make an MCP tool hand its result to the model as plain text.
+
+    The MCP adapter returns a tool result as a list of content blocks
+    ([{"type": "text", "text": ...}]). That is valid for the model, but the
+    gateway's regex guardrail reads `$.messages[-1].content` and rejects
+    anything that is not a string, so on the guarded route every turn that used
+    a tool was stopped with "value at JSONPath is not a string or number".
+    Flattening here keeps the tool result identical for the model and readable
+    for the guardrail."""
+    inner = tool_.coroutine
+    if inner is None:
+        return tool_
+
+    async def run(*args: Any, **kwargs: Any) -> Any:
+        result = await inner(*args, **kwargs)
+        content, rest = (result[0], result[1:]) if isinstance(result, tuple) else (result, None)
+        if isinstance(content, list):
+            content = "\n".join(
+                block.get("text", "") if isinstance(block, dict) else str(block) for block in content
+            )
+        return (content, *rest) if rest is not None else content
+
+    tool_.coroutine = run
+    return tool_
+
+
 async def _get_mcp_tools() -> tuple[list[Any], bool]:
     """Fetch the tools of every configured MCP proxy, authenticated as this
     agent's identity. Returns (tools, complete). Never raises: a proxy that
@@ -224,7 +251,7 @@ async def _get_mcp_tools() -> tuple[list[Any], bool]:
             client = MultiServerMCPClient(
                 {name: {"url": url, "transport": "streamable_http", "auth": _AgentIDAuth(url, *minted)}}
             )
-            found = await client.get_tools()
+            found = [_text_result(t) for t in await client.get_tools()]
             log.info("%s tools: %s", name, [t.name for t in found])
             tools += found
         except Exception as e:
