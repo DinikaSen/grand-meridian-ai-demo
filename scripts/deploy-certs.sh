@@ -72,6 +72,18 @@ else
   echo "  skipping ThunderID (certs volume does not exist yet)"
 fi
 
+# ---------------------------------------------------------------------------
+# The two sample apps serve HTTPS themselves with this same certificate.
+# Their containers run as `nobody` (uid 65534), hence the ACL on the key.
+APPS_DIR="${APPS_DIR:-/opt/wso2/meridian-apps}"
+if [[ -d "$APPS_DIR/certs" ]]; then
+  place_cert "$APPS_DIR/certs/cert.pem"
+  install -m 600 -o "$OWNER" -g "$OWNER" "$LIVE/privkey.pem" "$APPS_DIR/certs/key.pem"
+  setfacl -m "u:65534:r" "$APPS_DIR/certs/key.pem" \
+    || { echo "  setfacl failed; falling back to world-readable key" >&2; chmod 644 "$APPS_DIR/certs/key.pem"; }
+  echo "  key  -> $APPS_DIR/certs/key.pem"
+fi
+
 [[ "${1:-}" == "--no-recreate" ]] && exit 0
 
 echo "Recreating containers:"
@@ -86,5 +98,10 @@ done
 if [[ -n "${IDP_DIR:-}" && -f "$IDP_DIR/docker-compose.yaml" ]]; then
   echo "  $IDP_DIR (server only)"
   ( cd "$IDP_DIR" && sudo -u "$OWNER" docker compose up -d --force-recreate thunderid )
+fi
+# uvicorn reads its certificate once at start, so the apps need recreating too.
+if [[ -f "$APPS_DIR/docker-compose.yaml" ]]; then
+  echo "  $APPS_DIR"
+  ( cd "$APPS_DIR" && sudo -u "$OWNER" docker compose up -d --force-recreate )
 fi
 openssl x509 -enddate -noout -in "$LIVE/fullchain.pem"

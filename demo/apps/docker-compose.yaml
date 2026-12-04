@@ -1,0 +1,44 @@
+# The two sample apps, as deployed on the demo VM.
+#
+#   hotel-site    the public Meridian Hotels site with the concierge   :8445
+#   my-meridian   the same site after signing in                       :8446
+#
+# Both serve HTTPS themselves with the demo's Let's Encrypt certificate, on
+# the gateway's hostname. No new DNS names and no reverse proxy: one more
+# moving part would be one more thing to renew and one more thing to break.
+#
+# Driven by scripts/deploy-apps.sh, which writes the two .env files and
+# ./certs beside this file. Do not run it by hand without those.
+#
+# extra_hosts: the apps call the gateway and ThunderID by their public names
+# (the certificate is issued for those), but AWS does not route an instance's
+# traffic back to its own public address. Mapping the names to the host makes
+# the same URLs work from inside the VM.
+
+x-app: &app
+  restart: unless-stopped
+  extra_hosts:
+    - "${HOST_GW:?set by deploy-apps.sh}:host-gateway"
+    - "${HOST_IDP:?set by deploy-apps.sh}:host-gateway"
+    - "host.docker.internal:host-gateway"
+  volumes:
+    - ./certs:/certs:ro
+
+services:
+  hotel-site:
+    <<: *app
+    build: ./chat-agent
+    env_file: ./chat-agent.env
+    ports:
+      - "8445:8080"
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080",
+              "--ssl-certfile", "/certs/cert.pem", "--ssl-keyfile", "/certs/key.pem"]
+
+  my-meridian:
+    <<: *app
+    build: ./my-meridian
+    env_file: ./my-meridian.env
+    ports:
+      - "8446:8081"
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8081",
+              "--ssl-certfile", "/certs/cert.pem", "--ssl-keyfile", "/certs/key.pem"]

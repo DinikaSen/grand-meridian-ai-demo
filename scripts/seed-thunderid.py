@@ -214,7 +214,23 @@ def main() -> None:
     print("== sign-in application")
     apps = {a["name"]: a for a in listing(token, "/applications", "applications")}
     if APP_NAME in apps:
-        print(f"   exists   {APP_NAME} (client id {apps[APP_NAME].get('clientId')})")
+        # The application exists; make sure it accepts every sign-in address
+        # asked for (the local one and, once deployed, the VM's).
+        status, full = call("GET", f"/applications/{apps[APP_NAME]['id']}", token)
+        cfg = (full.get("inboundAuthConfig") or [{}])[0].get("config") or {}
+        have = list(cfg.get("redirectUris") or [])
+        missing = [u for u in REDIRECT_URIS if u not in have]
+        if status == 200 and missing:
+            cfg["redirectUris"] = have + missing
+            post = list(cfg.get("postLogoutRedirectUris") or [])
+            cfg["postLogoutRedirectUris"] = post + [u.rsplit("/", 1)[0] + "/" for u in missing
+                                                    if u.rsplit("/", 1)[0] + "/" not in post]
+            status, data = call("PUT", f"/applications/{apps[APP_NAME]['id']}", token, body=full)
+            if status not in (200, 204):
+                die(f"adding redirect URIs to {APP_NAME} failed ({status}): {json.dumps(data)[:300]}")
+            print(f"   updated  {APP_NAME}: added {', '.join(missing)}")
+        else:
+            print(f"   exists   {APP_NAME} (client id {apps[APP_NAME].get('clientId')})")
     else:
         flows = {a.get("authFlowId") for a in apps.values() if a.get("name") != "Console" and a.get("authFlowId")}
         body = {

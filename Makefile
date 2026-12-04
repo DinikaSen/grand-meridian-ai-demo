@@ -2,7 +2,7 @@
 # Everything here is rerunnable; nothing is destructive except `destroy`,
 # which asks you to type the deployment name first.
 
-.PHONY: help infra bootstrap certs workspace thunderid gateway register mcp seed-identity theme-identity artifacts artifacts-dry all health \
+.PHONY: help infra bootstrap certs workspace thunderid gateway register mcp apps seed-identity theme-identity artifacts artifacts-dry all health \
         start stop status logs ssh destroy
 
 help:          ## show this help
@@ -27,6 +27,8 @@ register:      ## register the gateway with the control plane (single-use token)
 # --- demo content ------------------------------------------------------------
 mcp:           ## build and start the four Meridian MCP servers on the VM
 	bash scripts/deploy-mcp.sh
+apps:          ## build and start the two sample apps on the VM (ports 8445, 8446)
+	bash scripts/deploy-apps.sh
 seed-identity: ## create the demo users and roles in ThunderID
 	bash scripts/seed-thunderid.sh
 theme-identity: ## give ThunderID's sign-in page the Meridian look
