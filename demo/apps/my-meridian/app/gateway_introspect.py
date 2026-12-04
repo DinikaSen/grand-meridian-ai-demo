@@ -69,6 +69,19 @@ def _summarise(items: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
                     "params": p.get("params") or {},
                 }
             )
+        # Policies attached to a single operation (for example model routing
+        # on POST /chat/completions) are as much part of the proxy as the
+        # proxy-wide ones, so they are listed after them.
+        for p in (spec.get("operationPolicies") or []):
+            paths = p.get("paths") or [{}]
+            policies.append(
+                {
+                    "name": p.get("name", "?"),
+                    "version": p.get("version") or "",
+                    "params": (paths[0].get("params") or {}) if len(paths) == 1
+                    else {"paths": [{"path": x.get("path"), "params": x.get("params") or {}} for x in paths]},
+                }
+            )
         out[context] = {
             "name": (item.get("metadata") or {}).get("name"),
             "display_name": spec.get("displayName"),
