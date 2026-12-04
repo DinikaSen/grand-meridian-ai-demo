@@ -6,7 +6,7 @@ may do is decided by the roles its AgentID identity holds at the MCP proxies.
 
 Implements the WSO2 Agent Manager standard chat interface:
   Request:  {message: string, session_id: string, context: JSON}
-  Response: {response: string}
+  Response: {response: string}  (plus guardrails and blocked, for the demo pages)
 
 Conversation state is tracked server-side, keyed by session_id. The client
 sends one user message per turn. Tool-calling runs through LangGraph's
@@ -37,7 +37,7 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_openai import ChatOpenAI
 from langgraph.errors import GraphRecursionError
 from langgraph.prebuilt import create_react_agent
-from openai import APIError, RateLimitError
+from openai import APIError, APIStatusError, RateLimitError
 from pydantic import BaseModel
 
 from system_prompt import SYSTEM_PROMPT
@@ -60,6 +60,14 @@ ACCESS_DENIED_FALLBACK = (
     "I'm unable to facilitate this request. Please get in touch with the front desk for help."
 )
 
+# What the guest sees when a guardrail at the gateway stops the request before
+# it reaches the model. Distinct from the two fallbacks above so that a policy
+# doing its job never reads as an outage.
+GUARDRAIL_REPLY = (
+    "I can't help with that one — the request was stopped by a guardrail before it "
+    "reached the model. Is there something about your stay at Meridian I can help with instead?"
+)
+
 # In-memory session store. Single-process scope. Multi-replica deploys would
 # need Redis or whatever Agent Manager exposes for shared state.
 SESSIONS: dict[str, list[BaseMessage]] = {}
@@ -70,10 +78,12 @@ SESSIONS: dict[str, list[BaseMessage]] = {}
 # and hang every request to the agent until the pod restarts.
 SESSION_LOCKS: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
-_agent = None
+# One compiled agent per LLM route ("guarded" / "plain"), sharing one set of
+# tools. See _llm_routes().
+_agents: dict[str, Any] | None = None
 _agent_lock = asyncio.Lock()
 # Tool-less agent served while MCP discovery is failing, and when to retry.
-_degraded_agent = None
+_degraded_agents: dict[str, Any] | None = None
 _mcp_retry_at = 0.0
 MCP_DISCOVERY_RETRY_S = 30
 
@@ -223,27 +233,41 @@ async def _get_mcp_tools() -> tuple[list[Any], bool]:
     return tools, complete
 
 
-def _resolve_llm_config() -> dict[str, Any]:
-    """OPENAI_URL presence is the mode gate. In governed mode, the AM gateway
-    expects the API key on a custom `API-Key` header (not `Authorization: Bearer`),
-    so we suppress the SDK's default Authorization header and set API-Key
-    explicitly — this matches Agent Manager's documented sample. In BYO mode,
-    we use OPENAI_API_KEY_DEFAULT against OpenAI directly."""
-    base_url = os.getenv("OPENAI_URL")
-    if base_url:
-        # openai>=1.50 rejects an empty api_key as "missing credentials" before
-        # default_headers can override Authorization. Pass a non-empty sentinel
-        # so the constructor accepts it; default_headers blanks Authorization
-        # so the sentinel never reaches the wire — only API-Key does.
-        return {
-            "base_url": base_url,
-            "api_key": "unused",
-            "default_headers": {
-                "API-Key": os.getenv("OPENAI_API_KEY", ""),
-                "Authorization": "",
-            },
-        }
-    return {"api_key": os.getenv("OPENAI_API_KEY_DEFAULT")}
+def _gateway_llm(url_var: str, key_var: str) -> dict[str, Any] | None:
+    """ChatOpenAI settings for one LLM configuration attached to this agent in
+    Agent Manager, or None if that configuration is not attached. Agent Manager
+    injects a gateway URL and a key per configuration, under names chosen when
+    it is attached. Its gateway expects the key in an `API-Key` header, not
+    `Authorization: Bearer`.
+
+    openai>=1.50 rejects an empty api_key before default_headers can override
+    Authorization, so a sentinel is passed and Authorization is blanked: only
+    API-Key reaches the wire."""
+    base_url = os.getenv(url_var)
+    if not base_url:
+        return None
+    return {
+        "base_url": base_url,
+        "api_key": "unused",
+        "default_headers": {"API-Key": os.getenv(key_var, ""), "Authorization": ""},
+    }
+
+
+def _llm_routes() -> dict[str, dict[str, Any]]:
+    """The two ways this agent can reach the model, by name.
+
+    The same provider is attached to the agent twice in Agent Manager: once
+    with guardrails on the attachment (OPENAI_GUARDED_*) and once without
+    (OPENAI_*). Each chat request says which it wants, so the only difference
+    between guardrails on and off is the policy chain at the gateway — the
+    agent, its prompt, its tools and the model are the same.
+
+    If only one is attached, both names use it. With neither, the agent calls
+    OpenAI directly with OPENAI_API_KEY_DEFAULT (local development)."""
+    plain = _gateway_llm("OPENAI_URL", "OPENAI_API_KEY")
+    guarded = _gateway_llm("OPENAI_GUARDED_URL", "OPENAI_GUARDED_API_KEY")
+    direct = {"api_key": os.getenv("OPENAI_API_KEY_DEFAULT")}
+    return {"plain": plain or guarded or direct, "guarded": guarded or plain or direct}
 
 
 def _debug_http_client():
@@ -284,40 +308,48 @@ def _debug_http_client():
     return httpx.Client(event_hooks={"response": [_log_response]}, timeout=60.0)
 
 
-async def _get_agent():
-    """Lazy + cached so the module imports cleanly with no keys set (CI,
-    linters, /health smoke tests), and so MCP tool discovery (a network call)
-    happens once rather than per-request. ChatOpenAI reads credentials on
-    first instantiation, not at import time.
+async def _get_agents() -> dict[str, Any]:
+    """The compiled agents, one per LLM route. Lazy + cached so the module
+    imports cleanly with no keys set (CI, linters, /health smoke tests), and so
+    MCP tool discovery (a network call) happens once rather than per request.
 
-    If the MCP proxy is configured but discovery fails (proxy or upstream
-    down, a misconfigured upstream), the tool-less agent is served but NOT
-    cached as final — discovery is retried at most every
-    MCP_DISCOVERY_RETRY_S, so the agent recovers once the proxy does instead
-    of running without its tools until the pod restarts."""
-    global _agent, _degraded_agent, _mcp_retry_at
-    if _agent is not None:
-        return _agent
+    If an MCP proxy is configured but discovery fails (proxy or upstream down),
+    the agents are served with whatever tools were found but NOT cached as
+    final — discovery is retried at most every MCP_DISCOVERY_RETRY_S, so the
+    agent recovers once the proxy does instead of running without its tools
+    until the pod restarts."""
+    global _agents, _degraded_agents, _mcp_retry_at
+    if _agents is not None:
+        return _agents
     async with _agent_lock:
-        if _agent is not None:  # re-check: another request may have won the race
-            return _agent
-        if _degraded_agent is not None and time.monotonic() < _mcp_retry_at:
-            return _degraded_agent
-        cfg = _resolve_llm_config()
-        if (client := _debug_http_client()) is not None:
-            cfg["http_client"] = client
-        llm = ChatOpenAI(model=OPENAI_MODEL, **cfg)
+        if _agents is not None:  # re-check: another request may have won the race
+            return _agents
+        if _degraded_agents is not None and time.monotonic() < _mcp_retry_at:
+            return _degraded_agents
         all_tools, complete = await _get_mcp_tools()
         log.info("agent tools loaded: %s", [t.name for t in all_tools])
-        agent = create_react_agent(llm, tools=all_tools, prompt=SYSTEM_PROMPT)
+        built = {}
+        for route, cfg in _llm_routes().items():
+            cfg = dict(cfg)
+            if (client := _debug_http_client()) is not None:
+                cfg["http_client"] = client
+            llm = ChatOpenAI(model=OPENAI_MODEL, **cfg)
+            built[route] = create_react_agent(llm, tools=all_tools, prompt=SYSTEM_PROMPT)
         if complete:
-            _agent = agent
-            _degraded_agent = None
+            _agents = built
+            _degraded_agents = None
         else:
             log.warning("MCP tools unavailable; retrying discovery in %ss", MCP_DISCOVERY_RETRY_S)
-            _degraded_agent = agent
+            _degraded_agents = built
             _mcp_retry_at = time.monotonic() + MCP_DISCOVERY_RETRY_S
-        return agent
+        return built
+
+
+def _is_guardrail_block(e: APIStatusError) -> bool:
+    """A guardrail refusing a request answers 4xx from the gateway instead of
+    forwarding it. 401/403/404/429 mean something else is wrong (a key, a
+    route, a rate limit) and must not be reported as a working guardrail."""
+    return 400 <= e.status_code < 500 and e.status_code not in (401, 403, 404, 408, 429)
 
 
 def _ready_payload() -> dict[str, Any]:
@@ -327,7 +359,8 @@ def _ready_payload() -> dict[str, Any]:
     return {
         "ok": True,
         "model": OPENAI_MODEL,
-        "governed": bool(os.environ.get("OPENAI_URL")),
+        "governed": bool(os.environ.get("OPENAI_URL") or os.environ.get("OPENAI_GUARDED_URL")),
+        "guardrail_route": bool(os.environ.get("OPENAI_GUARDED_URL")),
         "port": int(os.environ.get("PORT", "8000")),
     }
 
@@ -365,6 +398,11 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     response: str
+    # Additive to the Agent Manager chat contract, for the demo pages: whether
+    # this turn went through the guarded LLM route, and whether a guardrail
+    # stopped it.
+    guardrails: bool = True
+    blocked: bool = False
 
 
 @app.get("/health")
@@ -450,13 +488,20 @@ async def chat(req: ChatRequest) -> ChatResponse:
                 if history:
                     log.info("session=%s seeded %d messages from context.history", sid, len(history))
 
+        # Which LLM route this turn uses. On unless the caller says otherwise.
+        guarded = True
+        if req.context and "guardrails" in req.context:
+            guarded = bool(req.context["guardrails"])
+        blocked = False
+        before_turn = history
+
         history = history + [HumanMessage(content=req.message)]
 
         if req.context:
             log.info("session=%s context keys=%s", sid, list(req.context.keys()))
 
         try:
-            agent = await _get_agent()
+            agent = (await _get_agents())["guarded" if guarded else "plain"]
             result = await agent.ainvoke(
                 {"messages": history},
                 config={
@@ -472,6 +517,17 @@ async def chat(req: ChatRequest) -> ChatResponse:
         except RateLimitError:
             log.warning("session=%s openai rate limit", sid)
             reply = FRIENDLY_FALLBACK
+        except APIStatusError as e:
+            if _is_guardrail_block(e):
+                log.info("session=%s stopped by a guardrail (HTTP %s)", sid, e.status_code)
+                reply = GUARDRAIL_REPLY
+                blocked = True
+                # The blocked message is not kept: the next turn is answered as
+                # if it had never been sent.
+                history = before_turn
+            else:
+                log.warning("session=%s gateway answered %s: %s", sid, e.status_code, e)
+                reply = FRIENDLY_FALLBACK
         except APIError as e:
             log.warning("session=%s openai api error: %s", sid, e)
             reply = FRIENDLY_FALLBACK
@@ -492,7 +548,7 @@ async def chat(req: ChatRequest) -> ChatResponse:
         len(reply),
         int((time.perf_counter() - started) * 1000),
     )
-    return ChatResponse(response=reply)
+    return ChatResponse(response=reply, guardrails=guarded, blocked=blocked)
 
 
 if __name__ == "__main__":

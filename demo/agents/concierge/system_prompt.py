@@ -5,6 +5,12 @@ though the reader deployment cannot call it: what an agent may do is decided
 by its roles at the MCP proxy, not by what its prompt admits to, and the demo
 shows that by giving both agents the same instructions.
 
+It also says nothing about staying on the subject of hotels, on purpose.
+Keeping the assistant on topic is a guardrail's job: a prompt-decorator policy
+on the guarded LLM route injects that rule at the gateway, and the chat page's
+guardrails switch is what shows it. A prompt that refused off-topic questions
+by itself would make guardrails off look exactly like guardrails on.
+
 SYSTEM_PROMPT_VARIANT=broken selects a deliberately weakened prompt, for
 showing an evaluation score drop after a redeploy. Unknown values fall back to
 the baseline, so a typo never stops the container from starting.
@@ -42,9 +48,6 @@ Voice and style:
 - When a tool returns an error, do not show the error to the guest. Apologise briefly and
   offer the closest alternative or invite them to rephrase.
 - When a booking succeeds, give the confirmation code exactly as returned.
-
-Off-topic questions (poems, jokes, opinions, world news): politely redirect to what you can
-help with at the hotels.
 
 Remember earlier turns in the conversation and use them for follow-up questions.
 
