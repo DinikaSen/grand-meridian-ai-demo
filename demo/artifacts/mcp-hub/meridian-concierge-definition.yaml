@@ -1,0 +1,107 @@
+- type: TOOL
+  name: list_properties
+  description: |-
+    List Meridian Hotels properties, optionally narrowed by city or country.
+
+    Use this first when the guest names a city rather than a property, to get
+    the property_code that every other tool needs.
+
+    Args:
+        city: Filter to one city, e.g. "London". Case-insensitive. Optional.
+        country: Filter to one country, e.g. "Singapore". Case-insensitive. Optional.
+  inputSchema:
+    properties:
+      city:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: City
+      country:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Country
+    type: object
+    title: list_propertiesArguments
+- type: TOOL
+  name: get_property_info
+  description: |-
+    Return address, phone, check-in and check-out times and room types for one property.
+
+    Args:
+        property_code: The property, e.g. "MER-LON". Call list_properties if unknown.
+  inputSchema:
+    properties:
+      property_code:
+        title: Property Code
+        type: string
+    required:
+    - property_code
+    type: object
+    title: get_property_infoArguments
+- type: TOOL
+  name: get_amenities
+  description: |-
+    Return a property's amenities with opening hours — pool, spa, gym, parking, Wi-Fi.
+
+    Args:
+        property_code: The property, e.g. "MER-SIN".
+  inputSchema:
+    properties:
+      property_code:
+        title: Property Code
+        type: string
+    required:
+    - property_code
+    type: object
+    title: get_amenitiesArguments
+- type: TOOL
+  name: get_dining
+  description: |-
+    Return a property's restaurants and bars, with hours, dress code and whether booking is needed.
+
+    Args:
+        property_code: The property, e.g. "MER-NYC".
+        meal: Narrow to venues serving one meal. One of breakfast, lunch,
+            dinner, drinks. Optional; omit for all venues.
+  inputSchema:
+    properties:
+      property_code:
+        title: Property Code
+        type: string
+      meal:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Meal
+    required:
+    - property_code
+    type: object
+    title: get_diningArguments
+- type: TOOL
+  name: get_local_recommendations
+  description: |-
+    Return curated recommendations near a property, by category.
+
+    These are the concierge desk's own suggestions, with a note on each about
+    distance or when to go.
+
+    Args:
+        property_code: The property, e.g. "MER-LON".
+        category: One of restaurants, culture, family, outdoors.
+  inputSchema:
+    properties:
+      property_code:
+        title: Property Code
+        type: string
+      category:
+        title: Category
+        type: string
+    required:
+    - property_code
+    - category
+    type: object
+    title: get_local_recommendationsArguments

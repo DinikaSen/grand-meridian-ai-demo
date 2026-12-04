@@ -1,0 +1,156 @@
+- type: TOOL
+  name: list_event_spaces
+  description: |-
+    List a property's meeting and event spaces, with capacities by setup style.
+
+    Capacity depends heavily on how a room is laid out, so pass the setup the
+    planner has in mind to filter on the number that actually matters to them.
+
+    Args:
+        property_code: The property, e.g. "MER-NYC".
+        min_capacity: Only return spaces holding at least this many people.
+            Optional.
+        setup: The layout the capacity filter applies to. One of theatre,
+            banquet, cabaret, boardroom, u_shape. Defaults to theatre when
+            min_capacity is given.
+  inputSchema:
+    properties:
+      property_code:
+        title: Property Code
+        type: string
+      min_capacity:
+        anyOf:
+        - type: integer
+        - type: 'null'
+        default: null
+        title: Min Capacity
+      setup:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Setup
+    required:
+    - property_code
+    type: object
+    title: list_event_spacesArguments
+- type: TOOL
+  name: get_space_details
+  description: |-
+    Return full detail for one event space: dimensions, ceiling height, capacities and day rate.
+
+    Args:
+        space_id: The space, e.g. "NYC-GRAND". Call list_event_spaces to find one.
+  inputSchema:
+    properties:
+      space_id:
+        title: Space Id
+        type: string
+    required:
+    - space_id
+    type: object
+    title: get_space_detailsArguments
+- type: TOOL
+  name: check_space_availability
+  description: |-
+    Check whether an event space is free on a date.
+
+    Args:
+        space_id: The space, e.g. "LON-BALL".
+        event_date: The date, ISO format YYYY-MM-DD.
+  inputSchema:
+    properties:
+      space_id:
+        title: Space Id
+        type: string
+      event_date:
+        title: Event Date
+        type: string
+    required:
+    - space_id
+    - event_date
+    type: object
+    title: check_space_availabilityArguments
+- type: TOOL
+  name: list_catering_packages
+  description: |-
+    List catering packages with per-person prices, what is included and minimum numbers.
+
+    Args:
+        package: Return only this package. One of day_delegate, executive_day,
+            gala_dinner, reception. Optional.
+  inputSchema:
+    properties:
+      package:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Package
+    type: object
+    title: list_catering_packagesArguments
+- type: TOOL
+  name: list_av_equipment
+  description: |-
+    List audio-visual equipment available for hire, with day rates.
+
+    Rates are per item per day unless the notes say otherwise.
+  inputSchema:
+    properties: {}
+    type: object
+    title: list_av_equipmentArguments
+- type: TOOL
+  name: estimate_event_cost
+  description: |-
+    Estimate the total cost of an event: room hire plus catering.
+
+    Checks that the space holds the party in the chosen setup and that the
+    catering package's minimum is met, so a planner finds out here rather
+    than after a proposal goes out.
+
+    AV is quoted separately — call list_av_equipment.
+
+    Args:
+        space_id: The space, e.g. "SIN-BAY".
+        event_date: Start date, ISO format YYYY-MM-DD.
+        guests: Number of attendees.
+        setup: Layout. One of theatre, banquet, cabaret, boardroom, u_shape.
+            Defaults to theatre.
+        catering_package: One of day_delegate, executive_day, gala_dinner,
+            reception. Optional; omit for room hire only.
+        days: Length of the booking in days. Defaults to 1.
+  inputSchema:
+    properties:
+      space_id:
+        title: Space Id
+        type: string
+      event_date:
+        title: Event Date
+        type: string
+      guests:
+        title: Guests
+        type: integer
+      setup:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Setup
+      catering_package:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Catering Package
+      days:
+        anyOf:
+        - type: integer
+        - type: 'null'
+        default: null
+        title: Days
+    required:
+    - space_id
+    - event_date
+    - guests
+    type: object
+    title: estimate_event_costArguments

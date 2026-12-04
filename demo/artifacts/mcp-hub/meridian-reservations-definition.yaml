@@ -1,0 +1,157 @@
+- type: TOOL
+  name: list_room_types
+  description: |-
+    List the room types a property offers, with size, occupancy and the current nightly rate.
+
+    Rates shown are the flexible rate. Use get_rate_details to compare rate
+    plans, or search_availability to price a specific stay.
+
+    Args:
+        property_code: The property, e.g. "MER-LON".
+  inputSchema:
+    properties:
+      property_code:
+        title: Property Code
+        type: string
+    required:
+    - property_code
+    type: object
+    title: list_room_typesArguments
+- type: TOOL
+  name: search_availability
+  description: |-
+    Search room availability and total price for a stay.
+
+    Returns one entry per room type that can take the party size, each with
+    rooms remaining and the total for the stay on the flexible rate.
+
+    Args:
+        property_code: The property, e.g. "MER-SIN".
+        check_in: Arrival date, ISO format YYYY-MM-DD.
+        nights: Number of nights, 1 to 30. Defaults to 1.
+        guests: Party size. Defaults to 2. Room types that cannot take the
+            party are excluded from the results.
+        room_type: Narrow to a single room type. Optional.
+  inputSchema:
+    properties:
+      property_code:
+        title: Property Code
+        type: string
+      check_in:
+        title: Check In
+        type: string
+      nights:
+        anyOf:
+        - type: integer
+        - type: 'null'
+        default: null
+        title: Nights
+      guests:
+        anyOf:
+        - type: integer
+        - type: 'null'
+        default: null
+        title: Guests
+      room_type:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Room Type
+    required:
+    - property_code
+    - check_in
+    type: object
+    title: search_availabilityArguments
+- type: TOOL
+  name: get_rate_details
+  description: |-
+    Compare rate plans for a room type: price, cancellation terms and prepayment.
+
+    Args:
+        property_code: The property, e.g. "MER-NYC".
+        room_type: One of standard, deluxe, twin, junior_suite,
+            executive_suite, presidential.
+        rate_plan: Return only this plan. One of flexible, advance, member.
+            Optional; omit to compare all three.
+  inputSchema:
+    properties:
+      property_code:
+        title: Property Code
+        type: string
+      room_type:
+        title: Room Type
+        type: string
+      rate_plan:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Rate Plan
+    required:
+    - property_code
+    - room_type
+    type: object
+    title: get_rate_detailsArguments
+- type: TOOL
+  name: create_booking
+  description: |-
+    Create a room booking and return the confirmation code.
+
+    Searching is open to anyone, but booking commits inventory in a guest's
+    name, so access to this tool is controlled at the gateway rather than
+    here. Callers without a signed-in user will not see it listed.
+
+    Args:
+        property_code: The property, e.g. "MER-LON".
+        room_type: One of standard, deluxe, twin, junior_suite,
+            executive_suite, presidential.
+        check_in: Arrival date, ISO format YYYY-MM-DD.
+        guest_name: Full name the room is held under.
+        email: Contact email for the confirmation.
+        nights: Number of nights, 1 to 30. Defaults to 1.
+        guests: Party size. Defaults to 2.
+        rate_plan: One of flexible, advance, member. Defaults to flexible.
+  inputSchema:
+    properties:
+      property_code:
+        title: Property Code
+        type: string
+      room_type:
+        title: Room Type
+        type: string
+      check_in:
+        title: Check In
+        type: string
+      guest_name:
+        title: Guest Name
+        type: string
+      email:
+        title: Email
+        type: string
+      nights:
+        anyOf:
+        - type: integer
+        - type: 'null'
+        default: null
+        title: Nights
+      guests:
+        anyOf:
+        - type: integer
+        - type: 'null'
+        default: null
+        title: Guests
+      rate_plan:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Rate Plan
+    required:
+    - property_code
+    - room_type
+    - check_in
+    - guest_name
+    - email
+    type: object
+    title: create_bookingArguments

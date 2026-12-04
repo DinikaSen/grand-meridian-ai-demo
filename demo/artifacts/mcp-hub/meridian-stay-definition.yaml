@@ -1,0 +1,266 @@
+- type: TOOL
+  name: get_my_bookings
+  description: |-
+    List the signed-in guest's own bookings.
+
+    Returns only bookings belonging to the authenticated user. There is no
+    way to ask for another guest's bookings with this tool.
+
+    Args:
+        include_past: Include completed and cancelled stays. Defaults to
+            false, which returns only upcoming and in-house bookings.
+  inputSchema:
+    properties:
+      include_past:
+        anyOf:
+        - type: boolean
+        - type: 'null'
+        default: null
+        title: Include Past
+    type: object
+    title: get_my_bookingsArguments
+- type: TOOL
+  name: get_my_loyalty
+  description: |-
+    Return the signed-in guest's Meridian Circle tier, points balance and benefits.
+
+    Includes how many points remain to the next tier.
+  inputSchema:
+    properties: {}
+    type: object
+    title: get_my_loyaltyArguments
+- type: TOOL
+  name: get_my_preferences
+  description: Return the signed-in guest's stay preferences — floor, bed, pillow, newspaper, dietary.
+  inputSchema:
+    properties: {}
+    type: object
+    title: get_my_preferencesArguments
+- type: TOOL
+  name: set_my_preferences
+  description: |-
+    Update the signed-in guest's stay preferences. Only the fields passed are changed.
+
+    Args:
+        floor: Preferred floor. One of high, low, any.
+        bed: Preferred bed. One of king, twin, any.
+        pillow: Preferred pillow. One of firm, soft, memory_foam.
+        newspaper: Preferred newspaper title, or "none".
+        dietary: Dietary requirement, e.g. vegetarian, vegan, halal, none.
+  inputSchema:
+    properties:
+      floor:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Floor
+      bed:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Bed
+      pillow:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Pillow
+      newspaper:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Newspaper
+      dietary:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Dietary
+    type: object
+    title: set_my_preferencesArguments
+- type: TOOL
+  name: modify_my_booking
+  description: |-
+    Change the dates or party size of one of the signed-in guest's own bookings.
+
+    Args:
+        confirmation_code: The booking to change, e.g. "MER7Q42K".
+        check_in: New arrival date, ISO format YYYY-MM-DD. Optional.
+        nights: New number of nights, 1 to 30. Optional.
+        guests: New party size. Optional.
+  inputSchema:
+    properties:
+      confirmation_code:
+        title: Confirmation Code
+        type: string
+      check_in:
+        anyOf:
+        - type: string
+        - type: 'null'
+        default: null
+        title: Check In
+      nights:
+        anyOf:
+        - type: integer
+        - type: 'null'
+        default: null
+        title: Nights
+      guests:
+        anyOf:
+        - type: integer
+        - type: 'null'
+        default: null
+        title: Guests
+    required:
+    - confirmation_code
+    type: object
+    title: modify_my_bookingArguments
+- type: TOOL
+  name: cancel_my_booking
+  description: |-
+    Cancel one of the signed-in guest's own bookings.
+
+    Advance Purchase bookings are non-refundable; the cancellation still goes
+    through and the response says so.
+
+    Args:
+        confirmation_code: The booking to cancel, e.g. "MER338XB".
+  inputSchema:
+    properties:
+      confirmation_code:
+        title: Confirmation Code
+        type: string
+    required:
+    - confirmation_code
+    type: object
+    title: cancel_my_bookingArguments
+- type: TOOL
+  name: request_late_checkout
+  description: |-
+    Request a later check-out time on one of the signed-in guest's own bookings.
+
+    How late a guest may ask for depends on their Meridian Circle tier, so
+    which callers can reach this tool at all is decided from the tier claim
+    at the gateway.
+
+    Args:
+        confirmation_code: The booking, e.g. "MER9KD71".
+        until: Requested check-out time, 24-hour HH:MM, e.g. "16:00".
+  inputSchema:
+    properties:
+      confirmation_code:
+        title: Confirmation Code
+        type: string
+      until:
+        title: Until
+        type: string
+    required:
+    - confirmation_code
+    - until
+    type: object
+    title: request_late_checkoutArguments
+- type: TOOL
+  name: request_suite_upgrade
+  description: |-
+    Request a suite upgrade on one of the signed-in guest's own bookings.
+
+    A Platinum benefit, subject to availability on arrival. Access to this
+    tool is decided from the tier claim at the gateway.
+
+    Args:
+        confirmation_code: The booking, e.g. "MER9KD71".
+  inputSchema:
+    properties:
+      confirmation_code:
+        title: Confirmation Code
+        type: string
+    required:
+    - confirmation_code
+    type: object
+    title: request_suite_upgradeArguments
+- type: TOOL
+  name: find_booking
+  description: |-
+    Look up any guest's booking by confirmation code. Front desk only.
+
+    Unlike get_my_bookings this is not scoped to the caller, which is exactly
+    why it is restricted to staff.
+
+    Args:
+        confirmation_code: The booking to find, e.g. "MER7Q42K".
+  inputSchema:
+    properties:
+      confirmation_code:
+        title: Confirmation Code
+        type: string
+    required:
+    - confirmation_code
+    type: object
+    title: find_bookingArguments
+- type: TOOL
+  name: assign_room
+  description: |-
+    Assign a room number to a booking. Front desk only.
+
+    Args:
+        confirmation_code: The booking, e.g. "MER7Q42K".
+        room_number: The room to assign, e.g. "1412".
+  inputSchema:
+    properties:
+      confirmation_code:
+        title: Confirmation Code
+        type: string
+      room_number:
+        title: Room Number
+        type: string
+    required:
+    - confirmation_code
+    - room_number
+    type: object
+    title: assign_roomArguments
+- type: TOOL
+  name: approve_upgrade
+  description: |-
+    Approve a requested suite upgrade and move the booking to a suite. Front desk only.
+
+    Args:
+        confirmation_code: The booking, e.g. "MER9KD71".
+        room_type: The suite to move them to. One of junior_suite,
+            executive_suite, presidential.
+  inputSchema:
+    properties:
+      confirmation_code:
+        title: Confirmation Code
+        type: string
+      room_type:
+        title: Room Type
+        type: string
+    required:
+    - confirmation_code
+    - room_type
+    type: object
+    title: approve_upgradeArguments
+- type: TOOL
+  name: add_booking_note
+  description: |-
+    Add an internal note to a booking. Front desk only. Notes are not shown to guests.
+
+    Args:
+        confirmation_code: The booking, e.g. "MER7Q42K".
+        note: The note to add.
+  inputSchema:
+    properties:
+      confirmation_code:
+        title: Confirmation Code
+        type: string
+      note:
+        title: Note
+        type: string
+    required:
+    - confirmation_code
+    - note
+    type: object
+    title: add_booking_noteArguments
