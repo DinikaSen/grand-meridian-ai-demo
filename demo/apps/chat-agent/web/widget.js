@@ -66,8 +66,12 @@
       <div style="font-size:15px;font-weight:600;letter-spacing:.01em;white-space:nowrap;">Meridian Concierge</div>
       <div id="hc-status" style="font-size:11px;color:#b9c9dc;letter-spacing:.04em;">connecting…</div>
     </div>
+    <button id="hc-size" aria-label="Expand chat" title="Expand"
+      style="margin-left:auto;background:none;border:none;color:#b9c9dc;cursor:pointer;padding:4px;display:flex;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+    </button>
     <button id="hc-close" aria-label="Close chat"
-      style="margin-left:auto;background:none;border:none;color:#b9c9dc;font-size:24px;line-height:1;cursor:pointer;">×</button>`);
+      style="background:none;border:none;color:#b9c9dc;font-size:24px;line-height:1;cursor:pointer;">×</button>`);
   panel.appendChild(head);
 
   // ---- Guardrail strip ----
@@ -286,6 +290,24 @@
   }
 
   launcher.onclick = open;
+
+  // Expand / shrink. Two fixed sizes rather than a drag handle: a presenter
+  // needs "bigger" in one click, and a resizable panel is one more thing to
+  // get wrong in front of a room. The phone layout ignores both (see the
+  // media query in index.html).
+  const sizeBtn = head.querySelector("#hc-size");
+  let expanded = false;
+  sizeBtn.onclick = () => {
+    expanded = !expanded;
+    panel.style.width = expanded ? "720px" : "440px";
+    panel.style.height = expanded ? "calc(100vh - 56px)" : "680px";
+    sizeBtn.title = expanded ? "Shrink" : "Expand";
+    sizeBtn.setAttribute("aria-label", expanded ? "Shrink chat" : "Expand chat");
+    sizeBtn.firstElementChild.innerHTML = expanded
+      ? '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>'
+      : '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>';
+    scroll();
+  };
   head.querySelector("#hc-close").onclick = close;
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && panel.style.display === "flex") close();
