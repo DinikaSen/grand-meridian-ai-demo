@@ -7,7 +7,7 @@ WSO2 Agent Manager from this directory into its Hotel Concierge project.
 |---|---|---|---|
 | `concierge/` | `concierge-reader` | Concierge Reader Agent | The concierge agent. Answers about the hotels, rooms and prices. |
 | `concierge/` | `concierge-booking` | Concierge Booking Agent | The same code, deployed a second time. Can also create a booking. |
-| `concierge-chat/` | `concierge-chat` | Concierge Chat | A page that asks both agents the same question, side by side. Not an agent. |
+| `concierge-chat/` | `concierge-chat` | Concierge Chat | The hotel page with a chat that can talk to either agent, plus a side-by-side comparison page. Not an agent. |
 
 The manifests used to create them are in `manifests/`.
 
@@ -17,7 +17,13 @@ The two agents are one program and one prompt. The only difference is the
 role each agent's identity holds in Agent Manager: Concierge Booking covers
 every tool, Concierge Reader everything except `create_booking`. Ask both to
 book a room and one does it while the other is refused by the gateway, not by
-its own instructions. The chat page shows that side by side.
+its own instructions.
+
+Nothing decides which agent a guest talks to: there is no orchestrator. The
+chat on the hotel page has a Reader / Booking switch, and the conversation
+carries over when you flip it, so you can get a quote from the reader, ask it
+to book, see it refused, switch, and book. `compare.html` asks both agents
+the same question at once.
 
 ## Where the hotel data comes from
 

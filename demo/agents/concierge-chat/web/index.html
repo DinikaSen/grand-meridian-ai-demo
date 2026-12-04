@@ -3,369 +3,139 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Meridian Hotels — Concierge Access, Side by Side</title>
+<title>Meridian Hotels — Where every stay becomes a story</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          navy: '#1B2B4B',
+          gold: '#C9A84C',
+          ink: '#1a1a1a',
+          line: '#E6E2D6',
+          sand: '#FBFAF6',
+          muted: '#6b6b6b',
+        },
+        fontFamily: {
+          serif: ['"Playfair Display"', 'serif'],
+          sans: ['Inter', 'sans-serif'],
+        },
+      },
+    },
+  };
+</script>
 <style>
-  :root {
-    --navy: #1B2B4B;
-    --gold: #C9A84C;
-    --ink: #1a1a1a;
-    --line: #E6E2D6;
-    --sand: #FBFAF6;
-    --muted: #6b6b6b;
-    --ok-bg: #EAF4EC;
-    --ok-fg: #1E6B3A;
-    --deny-bg: #FBEAEA;
-    --deny-fg: #A32C2C;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: 'Inter', sans-serif;
-    color: var(--ink);
-    background: var(--sand);
-  }
+  body { font-family: 'Inter', sans-serif; color: #1a1a1a; }
   .serif { font-family: 'Playfair Display', serif; }
-
-  header {
-    background: var(--navy);
-    color: white;
-    padding: 28px 40px;
+  .hero {
+    background:
+      linear-gradient(180deg, rgba(27,43,75,0.35) 0%, rgba(27,43,75,0.45) 50%, rgba(27,43,75,0.85) 100%),
+      url('https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=2400&q=80') center/cover no-repeat;
   }
-  header .eyebrow {
-    font-size: 11px;
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
-    color: var(--gold);
-    margin-bottom: 8px;
-  }
-  header h1 {
-    font-family: 'Playfair Display', serif;
-    font-weight: 600;
-    font-size: 28px;
-    margin: 0 0 6px;
-  }
-  header p {
-    margin: 0;
-    color: rgba(255,255,255,0.75);
-    font-size: 14px;
-    max-width: 640px;
-    line-height: 1.5;
-  }
-
-  .composer {
-    max-width: 1080px;
-    margin: 24px auto 0;
-    padding: 0 40px;
-  }
-  .composer form {
-    display: flex;
-    gap: 10px;
-  }
-  .composer input {
-    flex: 1;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 14px 16px;
-    font-size: 15px;
-    font-family: inherit;
-    background: white;
-  }
-  .composer input:focus {
-    outline: 2px solid var(--gold);
-    outline-offset: 1px;
-  }
-  .composer button {
-    background: var(--navy);
-    color: white;
-    border: none;
-    border-radius: 10px;
-    padding: 0 24px;
-    font-size: 14px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    cursor: pointer;
-  }
-  .composer button:hover { background: #24365c; }
-  .composer button:disabled { opacity: 0.5; cursor: default; }
-  .presets {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-top: 10px;
-  }
-  .presets button {
-    background: white;
-    border: 1px solid var(--line);
-    color: var(--muted);
-    border-radius: 999px;
-    padding: 6px 14px;
-    font-size: 12.5px;
-    cursor: pointer;
-  }
-  .presets button:hover { border-color: var(--gold); color: var(--ink); }
-
-  .board {
-    max-width: 1080px;
-    margin: 24px auto 60px;
-    padding: 0 40px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 24px;
-  }
-  @media (max-width: 820px) {
-    .board { grid-template-columns: 1fr; }
-  }
-
-  .panel {
-    background: white;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    display: flex;
-    flex-direction: column;
-    min-height: 480px;
-    overflow: hidden;
-  }
-  .panel-head {
-    padding: 18px 20px;
-    border-bottom: 1px solid var(--line);
-  }
-  .panel-head .role-name {
-    font-family: 'Playfair Display', serif;
-    font-weight: 600;
-    font-size: 18px;
-    color: var(--navy);
-  }
-  .panel-head .role-tag {
-    display: inline-block;
-    margin-top: 6px;
-    font-size: 11px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    padding: 3px 9px;
-    border-radius: 999px;
-  }
-  .tag-full { background: #EEF1FB; color: #33418C; }
-  .tag-reader { background: #FBF3E4; color: #91661B; }
-  .panel-head .scope-list {
-    margin-top: 8px;
-    font-size: 12.5px;
-    color: var(--muted);
-  }
-
-  .thread {
-    flex: 1;
-    padding: 18px 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    overflow-y: auto;
-  }
-  .bubble {
-    max-width: 92%;
-    font-size: 14.5px;
-    line-height: 1.5;
-    padding: 10px 14px;
-    border-radius: 12px;
-  }
-  .bubble.user {
-    align-self: flex-end;
-    background: var(--navy);
-    color: white;
-    border-bottom-right-radius: 3px;
-  }
-  .bubble.bot {
-    align-self: flex-start;
-    background: #F3F2ED;
-    color: var(--ink);
-    border-bottom-left-radius: 3px;
-  }
-  .bubble.bot.status-ok { border-left: 3px solid var(--ok-fg); }
-  .bubble.bot.status-denied { border-left: 3px solid var(--deny-fg); }
-  .status-pill {
-    display: inline-block;
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 999px;
-    margin-bottom: 6px;
-  }
-  .status-pill.ok { background: var(--ok-bg); color: var(--ok-fg); }
-  .status-pill.denied { background: var(--deny-bg); color: var(--deny-fg); }
-
-  .typing { display: flex; gap: 4px; align-self: flex-start; padding: 10px 14px; }
-  .typing span {
-    width: 6px; height: 6px; border-radius: 50%; background: var(--navy);
-    animation: bounce 1.4s infinite ease-in-out;
-  }
-  .typing span:nth-child(2) { animation-delay: 0.2s; }
-  .typing span:nth-child(3) { animation-delay: 0.4s; }
-  @keyframes bounce {
-    0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
-    40% { opacity: 1; transform: translateY(-2px); }
-  }
-
-  .empty-state {
-    color: var(--muted);
-    font-size: 13.5px;
-    text-align: center;
-    margin: auto;
-    padding: 0 30px;
-  }
+  .room-1 { background-image: url('https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=1200&q=80'); }
+  .room-2 { background-image: url('https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1200&q=80'); }
+  .room-3 { background-image: url('https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=1200&q=80'); }
 </style>
 </head>
-<body>
+<body class="bg-white">
 
-<header>
-  <div class="eyebrow">Meridian Hotels · Concierge Access Demo</div>
-  <h1>Same question, two agents, two roles.</h1>
-  <p>Both agents share the same code and the same two MCP servers. The only difference is the scope role Agent Manager assigned to each identity — <strong>Concierge Booking</strong> (read and book) and <strong>Concierge Reader</strong> (read only). Ask both the same thing and watch the gateway enforce it.</p>
+<!-- TOP BAR -->
+<header class="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-12 py-6 text-white">
+  <div class="serif text-[22px] font-semibold tracking-wide">Meridian <span class="text-gold">Hotels</span></div>
+  <nav class="hidden md:flex gap-8 text-sm font-medium tracking-wide">
+    <a href="#rooms" class="opacity-90 hover:opacity-100">Hotels</a>
+    <a href="#" class="opacity-90 hover:opacity-100">Dining</a>
+    <a href="#" class="opacity-90 hover:opacity-100">Spa</a>
+    <a href="#" class="opacity-90 hover:opacity-100">Events</a>
+    <a href="compare.html" class="opacity-90 hover:opacity-100">Compare agents</a>
+  </nav>
 </header>
 
-<div class="composer">
-  <form id="composer-form">
-    <input id="composer-input" type="text" placeholder="Ask both concierges the same question…" autocomplete="off">
-    <button type="submit" id="composer-send">Ask both</button>
-  </form>
-  <div class="presets">
-    <button type="button" data-q="What's the price of a Deluxe King at Meridian London Mayfair for 2 nights from 2027-03-03?">Check a price</button>
-    <button type="button" data-q="Book a Deluxe King at Meridian London Mayfair for 2 nights from 2027-03-03 for Alex Rivera, alex.rivera@example.com.">Book a room</button>
-    <button type="button" data-q="What time does the pool open?">Ask something off-tool</button>
+<!-- HERO -->
+<section class="hero relative min-h-[640px] h-[80vh]">
+  <div class="absolute left-12 right-12 bottom-24 max-w-[680px] text-white">
+    <div class="text-[12px] tracking-[0.24em] uppercase text-gold mb-4">London · New York · Singapore · Dubai · Colombo</div>
+    <h1 class="serif font-bold text-[64px] leading-[1.05] tracking-tight mb-4">
+      Where every stay<br>becomes a story.
+    </h1>
+    <p class="text-lg leading-relaxed text-gray-200 mb-8 max-w-[520px]">
+      Five hotels in five cities, each in the heart of its neighbourhood. Ask the concierge about any of them: rooms, dining, what is nearby, and a booking when you are ready.
+    </p>
+    <button class="inline-flex items-center gap-2 bg-gold text-navy px-6 py-3.5 text-sm font-semibold tracking-wider uppercase hover:bg-yellow-500 transition">
+      Book Your Stay <span aria-hidden="true">→</span>
+    </button>
+    <button class="inline-flex items-center gap-2 bg-transparent text-white border border-white/40 px-6 py-3.5 text-sm font-medium tracking-wider uppercase ml-3 hover:bg-white/10 transition">
+      Explore Hotels
+    </button>
   </div>
-</div>
+</section>
 
-<div class="board">
-  <section class="panel" id="panel-full">
-    <div class="panel-head">
-      <div class="role-name">Concierge Booking Agent</div>
-      <span class="role-tag tag-full">Concierge Booking role</span>
-      <div class="scope-list">May call every tool, including create_booking</div>
-    </div>
-    <div class="thread" id="thread-full">
-      <div class="empty-state">Ask a question above — this agent can check availability and book rooms.</div>
-    </div>
-  </section>
+<!-- ROOMS -->
+<section id="rooms" class="max-w-[1200px] mx-auto px-12 py-24">
+  <div class="text-[11px] tracking-[0.28em] uppercase text-gold mb-3">Our hotels</div>
+  <h2 class="serif font-semibold text-[42px] leading-tight text-navy mb-3">Five cities, one welcome</h2>
+  <p class="text-base text-muted max-w-[580px] mb-14">
+    From Mayfair to Galle Face. Standard King rooms start at $240 a night; the concierge can quote any room on any date.
+  </p>
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
 
-  <section class="panel" id="panel-reader">
-    <div class="panel-head">
-      <div class="role-name">Concierge Reader Agent</div>
-      <span class="role-tag tag-reader">Concierge Reader role</span>
-      <div class="scope-list">May call every tool except create_booking</div>
-    </div>
-    <div class="thread" id="thread-reader">
-      <div class="empty-state">Ask a question above — this agent can check availability, but booking is out of scope.</div>
-    </div>
-  </section>
-</div>
+    <article class="flex flex-col">
+      <div class="room-1 bg-cover bg-center aspect-[4/5]"></div>
+      <div class="flex items-baseline justify-between mt-5 pb-1.5 border-b border-line">
+        <h3 class="serif font-semibold text-[22px] text-navy m-0">London Mayfair</h3>
+        <div class="text-sm font-medium">
+          <span class="text-muted text-[11px] tracking-[0.18em] uppercase mr-1.5">Code</span>MER-LON
+        </div>
+      </div>
+      <p class="mt-3 text-sm leading-relaxed text-muted">18 Carlisle Street, Mayfair. A short walk from Bond Street and Hyde Park.</p>
+    </article>
 
-<script>
-(function () {
-  // When this page is itself served from an
-  // AMP gateway domain (*.agents.<domain>), call the co-located agents same-origin
-  // so the browser never triggers a CORS preflight. Locally, fall back to
-  // the known local gateway address.
-  const GATEWAY_BASE = window.location.hostname.includes(".agents.")
-    ? window.location.origin
-    : "http://default-default.am-gateway.localhost:19080";
+    <article class="flex flex-col">
+      <div class="room-2 bg-cover bg-center aspect-[4/5]"></div>
+      <div class="flex items-baseline justify-between mt-5 pb-1.5 border-b border-line">
+        <h3 class="serif font-semibold text-[22px] text-navy m-0">Singapore Marina</h3>
+        <div class="text-sm font-medium">
+          <span class="text-muted text-[11px] tracking-[0.18em] uppercase mr-1.5">Code</span>MER-SIN
+        </div>
+      </div>
+      <p class="mt-3 text-sm leading-relaxed text-muted">8 Marina Boulevard. On the bay, minutes from the financial district.</p>
+    </article>
 
-  const AGENTS = {
-    full:   { url: GATEWAY_BASE + "/concierge-booking/chat",  threadEl: document.getElementById("thread-full"),   sessionId: "compare-full-" + Math.random().toString(36).slice(2) },
-    reader: { url: GATEWAY_BASE + "/concierge-reader/chat",   threadEl: document.getElementById("thread-reader"), sessionId: "compare-reader-" + Math.random().toString(36).slice(2) },
-  };
+    <article class="flex flex-col">
+      <div class="room-3 bg-cover bg-center aspect-[4/5]"></div>
+      <div class="flex items-baseline justify-between mt-5 pb-1.5 border-b border-line">
+        <h3 class="serif font-semibold text-[22px] text-navy m-0">Colombo Galle Face</h3>
+        <div class="text-sm font-medium">
+          <span class="text-muted text-[11px] tracking-[0.18em] uppercase mr-1.5">Code</span>MER-CMB
+        </div>
+      </div>
+      <p class="mt-3 text-sm leading-relaxed text-muted">77 Galle Road. Facing the ocean on Galle Face Green.</p>
+    </article>
 
-  const DENIED_FALLBACK = "I'm having trouble reaching our systems right now — could you try that again in a moment?";
+  </div>
+</section>
 
-  const form = document.getElementById("composer-form");
-  const input = document.getElementById("composer-input");
-  const sendBtn = document.getElementById("composer-send");
+<!-- FOOTER -->
+<footer class="bg-navy text-white/80 py-10 px-12">
+  <div class="max-w-[1200px] mx-auto flex flex-col md:flex-row items-baseline justify-between gap-4">
+    <div class="serif text-lg font-semibold">Meridian <span class="text-gold">Hotels</span></div>
+    <div class="text-sm">London · New York · Singapore · Dubai · Colombo</div>
+    <div class="text-xs tracking-wider uppercase opacity-60">© 2026 Meridian Hotels</div>
+  </div>
+</footer>
 
-  function clearEmptyState(threadEl) {
-    const empty = threadEl.querySelector(".empty-state");
-    if (empty) empty.remove();
-  }
-
-  function renderUser(threadEl, text) {
-    clearEmptyState(threadEl);
-    const div = document.createElement("div");
-    div.className = "bubble user";
-    div.textContent = text;
-    threadEl.appendChild(div);
-    threadEl.scrollTop = threadEl.scrollHeight;
-  }
-
-  function renderTyping(threadEl) {
-    const div = document.createElement("div");
-    div.className = "typing";
-    div.innerHTML = "<span></span><span></span><span></span>";
-    threadEl.appendChild(div);
-    threadEl.scrollTop = threadEl.scrollHeight;
-    return div;
-  }
-
-  function renderBot(threadEl, text, { denied }) {
-    const div = document.createElement("div");
-    div.className = "bubble bot " + (denied ? "status-denied" : "status-ok");
-    const pill = document.createElement("span");
-    pill.className = "status-pill " + (denied ? "denied" : "ok");
-    pill.textContent = denied ? "Denied" : "Answered";
-    const body = document.createElement("div");
-    body.textContent = text;
-    div.appendChild(pill);
-    div.appendChild(body);
-    threadEl.appendChild(div);
-    threadEl.scrollTop = threadEl.scrollHeight;
-  }
-
-  async function askAgent(agent, text) {
-    renderUser(agent.threadEl, text);
-    const typing = renderTyping(agent.threadEl);
-    try {
-      const res = await fetch(agent.url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, session_id: agent.sessionId, context: {} }),
-      });
-      typing.remove();
-      if (!res.ok) {
-        renderBot(agent.threadEl, `Gateway error (HTTP ${res.status}).`, { denied: true });
-        return;
-      }
-      const data = await res.json();
-      const reply = (data && data.response) || DENIED_FALLBACK;
-      renderBot(agent.threadEl, reply, { denied: reply.trim() === DENIED_FALLBACK });
-    } catch (err) {
-      typing.remove();
-      renderBot(agent.threadEl, "Could not reach this agent (network error).", { denied: true });
-    }
-  }
-
-  async function askBoth(text) {
-    sendBtn.disabled = true;
-    await Promise.all([askAgent(AGENTS.full, text), askAgent(AGENTS.reader, text)]);
-    sendBtn.disabled = false;
-  }
-
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const text = input.value.trim();
-    if (!text) return;
-    input.value = "";
-    askBoth(text);
-  });
-
-  document.querySelectorAll(".presets button").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const q = btn.getAttribute("data-q");
-      input.value = q;
-      askBoth(q);
-    });
-  });
-})();
-</script>
+<!-- Chat widget mounts here -->
+<div id="concierge-widget"></div>
+<!-- Markdown rendering: marked parses, DOMPurify sanitizes LLM output before innerHTML.
+     Both deferred and listed before widget.js so they execute in document order — marked
+     and DOMPurify are guaranteed loaded by the time the widget's IIFE runs. -->
+<script src="https://cdn.jsdelivr.net/npm/marked@13.0.3/marked.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js" defer></script>
+<script src="widget.js" defer></script>
 
 </body>
 </html>
