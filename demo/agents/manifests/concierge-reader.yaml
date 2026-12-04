@@ -2,8 +2,8 @@ apiVersion: agent-manager.wso2.com/v1alpha1
 kind: Agent
 spec:
   name: concierge-reader
-  displayName: Meridian Concierge (Reader)
-  description: Answers about Meridian Hotels, rooms and prices. Its role does not cover create_booking.
+  displayName: Concierge Reader Agent
+  description: Answers about Meridian Hotels, rooms and prices. Its role does not cover booking.
   agentType:
     type: agent-api
     subType: chat-api

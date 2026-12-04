@@ -2,8 +2,8 @@ apiVersion: agent-manager.wso2.com/v1alpha1
 kind: Agent
 spec:
   name: concierge-booking
-  displayName: Meridian Concierge (Booking)
-  description: The same agent as the reader, with a role that also covers create_booking.
+  displayName: Concierge Booking Agent
+  description: The same agent as the reader, with a role that also covers booking.
   agentType:
     type: agent-api
     subType: chat-api

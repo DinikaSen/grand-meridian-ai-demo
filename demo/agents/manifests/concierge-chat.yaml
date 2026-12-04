@@ -1,9 +1,9 @@
 apiVersion: agent-manager.wso2.com/v1alpha1
 kind: Agent
 spec:
-  name: concierge-orchestrator
-  displayName: Meridian Concierge (Orchestrator)
-  description: Routes each guest message to the reader or the booking agent and relays the reply. Holds no tools.
+  name: concierge-chat
+  displayName: Concierge Chat
+  description: Chat page that asks both concierge agents the same question, side by side. Not an agent.
   agentType:
     type: agent-api
     subType: chat-api
@@ -12,7 +12,7 @@ spec:
     repository:
       url: https://github.com/DinikaSen/grand-meridian-ai-demo
       branch: main
-      appPath: /demo/agents/orchestrator
+      appPath: /demo/agents/concierge-chat
   build:
     type: buildpack
     buildpack:
@@ -25,8 +25,4 @@ spec:
     env:
       - key: PORT
         value: "8000"
-      - key: AVAILABILITY_AGENT_URL
-        value: "https://default-default.agents.meridian-amp.choreolabsdemos.com/concierge-reader/chat"
-      - key: BOOKING_AGENT_URL
-        value: "https://default-default.agents.meridian-amp.choreolabsdemos.com/concierge-booking/chat"
     enableAutoInstrumentation: false

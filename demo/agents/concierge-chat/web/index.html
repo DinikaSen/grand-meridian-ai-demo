@@ -223,7 +223,7 @@
 <header>
   <div class="eyebrow">Meridian Hotels · Concierge Access Demo</div>
   <h1>Same question, two agents, two roles.</h1>
-  <p>Both agents share the same code and the same two MCP proxies. The only difference is the scope role Agent Manager assigned to each identity — <strong>concierge-booking</strong> (read and book) and <strong>concierge-reader</strong> (read only). Ask both the same thing and watch the gateway enforce it.</p>
+  <p>Both agents share the same code and the same two MCP servers. The only difference is the scope role Agent Manager assigned to each identity — <strong>Concierge Booking</strong> (read and book) and <strong>Concierge Reader</strong> (read only). Ask both the same thing and watch the gateway enforce it.</p>
 </header>
 
 <div class="composer">
@@ -241,8 +241,8 @@
 <div class="board">
   <section class="panel" id="panel-full">
     <div class="panel-head">
-      <div class="role-name">Full Access</div>
-      <span class="role-tag tag-full">concierge-booking role</span>
+      <div class="role-name">Concierge Booking Agent</div>
+      <span class="role-tag tag-full">Concierge Booking role</span>
       <div class="scope-list">May call every tool, including create_booking</div>
     </div>
     <div class="thread" id="thread-full">
@@ -252,8 +252,8 @@
 
   <section class="panel" id="panel-reader">
     <div class="panel-head">
-      <div class="role-name">Reader Only</div>
-      <span class="role-tag tag-reader">concierge-reader role</span>
+      <div class="role-name">Concierge Reader Agent</div>
+      <span class="role-tag tag-reader">Concierge Reader role</span>
       <div class="scope-list">May call every tool except create_booking</div>
     </div>
     <div class="thread" id="thread-reader">
@@ -264,7 +264,7 @@
 
 <script>
 (function () {
-  // Same auto-detect as index.html: when this page is itself served from an
+  // When this page is itself served from an
   // AMP gateway domain (*.agents.<domain>), call the co-located agents same-origin
   // so the browser never triggers a CORS preflight. Locally, fall back to
   // the known local gateway address.
