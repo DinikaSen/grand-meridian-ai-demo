@@ -122,7 +122,12 @@ function headersTab(e) {
 function bodyTab(e, which) {
   const w = e.wire;
   if (!w) return `<div class="nx-note">No HTTP exchange was recorded for this call.</div>`;
-  const notes = which === "request" ? (w.notes || []).map((n) => `<div class="nx-note">${esc(n)}</div>`).join("") : "";
+  /* An LLM request is recorded as its last message only; say what was left out. */
+  const cut = w.redacted;
+  const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  const notes = which === "request" && cut
+    ? `<div class="nx-note"><span class="nx-redacted">redacted</span> Only the last message is shown. Not shown: ${esc(count(cut.earlier_messages, "earlier message"))} and ${esc(count(cut.tool_definitions, "tool definition"))} sent with it.</div>`
+    : "";
   const title = which === "request" ? "Request body" : `Response body · ${esc(w.status)} ${esc(w.reason || "")}`;
   return `${notes}<div class="nx-sec">${title}</div>${body(w[which + "_body"])}`;
 }

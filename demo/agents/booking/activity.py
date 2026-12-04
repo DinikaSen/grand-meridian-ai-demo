@@ -22,9 +22,9 @@ Each event is a plain dict:
     children     for an A2A call, the events the other agent reported
 
 The wire record is taken at the HTTP client, from the request that went out
-and the response that came back. Bodies are recorded whole, as sent and
-received; the page folds long parts away, it does not remove them. The one
-thing changed is credentials: header values that carry one are masked. For the
+and the response that came back. Two things are changed, and the record says
+so where they apply: header values that carry a credential are masked, and an
+LLM request body is cut down to its last message (see last_prompt_only). For the
 identity behind a call the token's claims are kept, decoded; the token itself
 never is.
 
@@ -245,6 +245,29 @@ def take_tool_call(name: str) -> dict[str, Any] | None:
     return found
 
 
+def last_prompt_only(wire: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Cut an LLM request body down to the last message.
+
+    Every model call resends the whole conversation and every tool definition.
+    None of that is news by the time it is shown, and it buries the one message
+    that is. The earlier messages and the tool definitions are removed from the
+    record, not summarised, and `redacted` counts what was removed so the page
+    can say so."""
+    if not wire or not isinstance(wire.get("request_body"), dict):
+        return wire
+    body = dict(wire["request_body"])
+    messages = body.get("messages") if isinstance(body.get("messages"), list) else []
+    tools = body.pop("tools", None)
+    if messages:
+        body["messages"] = messages[-1:]
+    wire["request_body"] = body
+    wire["redacted"] = {
+        "earlier_messages": max(len(messages) - 1, 0),
+        "tool_definitions": len(tools) if isinstance(tools, list) else 0,
+    }
+    return wire
+
+
 class LLMTrace(AsyncCallbackHandler):
     """Records each model call an agent makes: which route it went through,
     what the model asked for, the tokens it cost, and a refusal by a guardrail
@@ -267,7 +290,7 @@ class LLMTrace(AsyncCallbackHandler):
             "target": f"LLM provider, {self.route} route",
             "at": at,
             "ms": round((time.perf_counter() - started) * 1000) if started else None,
-            "wire": take(lambda x: "/chat/completions" in x["url"]),
+            "wire": last_prompt_only(take(lambda x: "/chat/completions" in x["url"])),
         }
 
     async def on_llm_end(self, response: Any, *, run_id: UUID, **kwargs: Any) -> None:

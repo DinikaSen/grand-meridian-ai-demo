@@ -363,6 +363,7 @@ pre.nx-json { margin: 0; white-space: pre-wrap; word-break: break-word; font: in
 .nx-fold > pre { margin: 2px 0 6px 14px; padding-left: 8px; border-left: 2px solid var(--line); }
 .j-k { color: #7a4a8c; } .j-s { color: #0b6e4f; } .j-n { color: #1c5fb8; } .j-b { color: #b45309; }
 .nx-note { color: var(--muted); font: 11px Inter, sans-serif; margin-bottom: 6px; }
+.nx-redacted { font: 700 9.5px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; background: #fff0c2; color: #6b4a12; border: 1px solid #f0dcbd; padding: 0 5px; margin-right: 6px; }
 .nx-note.bad { color: #8a2318; background: var(--danger-bg); padding: 4px 8px; }
 .nx-foot { display: flex; gap: 14px; flex-wrap: wrap; padding: 5px 10px; color: var(--muted); background: var(--sand); }
 .nx-foot b { color: var(--ink); }
