@@ -272,7 +272,17 @@
     reader: { url: "api/chat/reader",   threadEl: document.getElementById("thread-reader"), sessionId: "compare-reader-" + Math.random().toString(36).slice(2) },
   };
 
+  // The replies an agent gives when it could not do what was asked: the gateway
+  // refused a tool call, the agent has no booking tool to offer, or it could
+  // not reach its systems. Anything starting with one of these is shown as
+  // "Denied".
   const DENIED_FALLBACK = "I'm having trouble reaching our systems right now — could you try that again in a moment?";
+  const DENIED_PREFIXES = [
+    DENIED_FALLBACK,
+    "I'm unable to facilitate this request",
+    "I'm unable to make that booking myself",
+  ];
+  const isDenied = (reply) => DENIED_PREFIXES.some((d) => reply.trim().startsWith(d));
 
   const form = document.getElementById("composer-form");
   const input = document.getElementById("composer-input");
@@ -331,7 +341,7 @@
       }
       const data = await res.json();
       const reply = (data && data.response) || DENIED_FALLBACK;
-      renderBot(agent.threadEl, reply, { denied: reply.trim() === DENIED_FALLBACK });
+      renderBot(agent.threadEl, reply, { denied: isDenied(reply) });
     } catch (err) {
       typing.remove();
       renderBot(agent.threadEl, "Could not reach this agent (network error).", { denied: true });

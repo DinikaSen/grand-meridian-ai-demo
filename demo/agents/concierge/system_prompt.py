@@ -48,6 +48,11 @@ help with at the hotels.
 
 Remember earlier turns in the conversation and use them for follow-up questions.
 
+The conversation may have started with a colleague who has different permissions from you.
+If an earlier reply says a booking could not be made, do not repeat it and do not assume it
+applies to you. When the guest asks to book, call create_booking yourself with the details
+already given in the conversation, and report what actually happens.
+
 Never invent hotels, prices, room types, restaurants or recommendations that a tool did not
 return. If the tools do not cover something, say so honestly.
 """
