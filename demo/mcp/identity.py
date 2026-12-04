@@ -133,11 +133,15 @@ def resolve_candidates(headers: Mapping[str, str] | None) -> list[str]:
     for name in USER_HEADERS:
         add(h.get(name))
 
-    auth = h.get("authorization", "")
-    if auth.lower().startswith("bearer "):
-        claims = _decode_jwt_payload(auth[7:].strip()) or {}
+    # With mcp-auth's forwardToken on, the gateway passes the caller's token
+    # upstream in x-forwarded-authorization; without the policy the client's
+    # own Authorization header arrives as sent. Read whichever is there.
+    for header in ("x-forwarded-authorization", "authorization"):
+        raw = h.get(header, "").strip()
+        token = raw[7:].strip() if raw.lower().startswith("bearer ") else raw
+        claims = _decode_jwt_payload(token) if token else None
         for claim in SUBJECT_CLAIMS:
-            add(claims.get(claim))
+            add((claims or {}).get(claim))
     return out
 
 

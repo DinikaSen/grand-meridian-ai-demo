@@ -270,6 +270,48 @@ def main() -> None:
                 f.write(f"OIDC_CLIENT_ID={client_id}\nOIDC_CLIENT_SECRET={client_secret}\n")
             print(f"   wrote the client id and secret to {out} (copy them into .env)")
 
+    # The public concierge app signs nobody in, but once the MCP proxies carry
+    # mcp-auth it still has to say which application is calling. This is that
+    # application's own identity: client credentials, no user.
+    print("== concierge app identity")
+    agent_name = "Meridian Concierge Agent"
+    agent_env = os.path.join(os.path.dirname(APP_ENV_FILE), "..", "chat-agent", ".env")
+    apps = {a["name"]: a for a in listing(token, "/applications", "applications")}
+    if agent_name in apps:
+        print(f"   exists   {agent_name} (client id {apps[agent_name].get('clientId')})")
+    else:
+        body = {
+            "name": agent_name,
+            "description": "The public Meridian concierge chat agent, calling MCP servers as itself",
+            "ouId": ou,
+            "type": "m2m",
+            "inboundAuthConfig": [{"type": "oauth2", "config": {
+                "grantTypes": ["client_credentials"],
+                "tokenEndpointAuthMethod": "client_secret_basic",
+                "publicClient": False,
+            }}],
+        }
+        status, data = call("POST", "/applications", token, body=body)
+        if status not in (200, 201):
+            die(f"creating {agent_name} failed ({status}): {json.dumps(data)[:400]}")
+        cfg = (data.get("inboundAuthConfig") or [{}])[0].get("config") or {}
+        cid, secret = cfg.get("clientId") or data.get("clientId"), cfg.get("clientSecret") or data.get("clientSecret")
+        print(f"   created  {agent_name} (client id {cid})")
+        if secret and os.path.exists(agent_env):
+            import re
+            text = open(agent_env).read()
+            for key, value in (("OAUTH_TOKEN_URL", BASE + "/oauth2/token"), ("OAUTH_CLIENT_ID", cid), ("OAUTH_CLIENT_SECRET", secret)):
+                if re.search(rf"^{key}=.*$", text, flags=re.M):
+                    text = re.sub(rf"^{key}=.*$", lambda m: f"{key}={value}", text, flags=re.M)
+                else:
+                    text += f"\n{key}={value}\n"
+            with open(agent_env, "w") as f:
+                f.write(text)
+            os.chmod(agent_env, 0o600)
+            print("   wrote the token URL, client id and secret to demo/apps/chat-agent/.env")
+        else:
+            print("   !! could not store the client secret; regenerate one in the console")
+
     print("\nok")
 
 
