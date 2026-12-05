@@ -36,7 +36,10 @@ BASE = os.environ.get("THUNDERID_URL", "").rstrip("/")
 CLIENT_ID = os.environ.get("THUNDERID_CLIENT_ID", "")
 CLIENT_SECRET = os.environ.get("THUNDERID_CLIENT_SECRET", "")
 SYSTEM_RESOURCE = os.environ.get("THUNDERID_SYSTEM_RESOURCE", "https://localhost:8090/mcp")
-APP_NAME = os.environ.get("THEME_APP_NAME", "My Meridian Web")
+# Every application whose sign-in page a person sees: the My Meridian site and
+# the shared client MCP tools such as Claude Code sign users in with.
+APP_NAMES = [n.strip() for n in os.environ.get(
+    "THEME_APP_NAMES", "My Meridian Web,Meridian MCP Tools").split(",") if n.strip()]
 
 NAVY, BLUE, GOLD, INK, MUTED, LINE, SAND = "#1B2B4B", "#3A5A8C", "#C9A84C", "#1a1a1a", "#6b6b6b", "#E6E2D6", "#FBFAF6"
 SERIF = "'Playfair Display', Georgia, 'Times New Roman', serif"
@@ -184,22 +187,23 @@ def main():
         theme_id = data["id"]
         print(f"   created  meridian ({theme_id})")
 
-    print("== application")
+    print("== applications")
     status, apps = call("GET", "/applications?limit=100", token)
-    app = next((a for a in apps.get("applications", []) if a.get("name") == APP_NAME), None)
-    if not app:
-        print(f"   {APP_NAME} does not exist yet; run seed-thunderid.py first, then this again")
-        return
-    status, full = call("GET", f"/applications/{app['id']}", token)
-    if full.get("themeId") == theme_id and full.get("logoUrl") == LOGO_URL:
-        print(f"   exists   {APP_NAME} already uses the theme and logo")
-    else:
+    for name in APP_NAMES:
+        app = next((a for a in apps.get("applications", []) if a.get("name") == name), None)
+        if not app:
+            print(f"   {name} does not exist yet; run seed-thunderid.py first, then this again")
+            continue
+        status, full = call("GET", f"/applications/{app['id']}", token)
+        if full.get("themeId") == theme_id and full.get("logoUrl") == LOGO_URL:
+            print(f"   exists   {name} already uses the theme and logo")
+            continue
         full["themeId"] = theme_id
         full["logoUrl"] = LOGO_URL
         status, data = call("PUT", f"/applications/{app['id']}", token, body=full)
         if status not in (200, 204):
-            die(f"assigning the theme to {APP_NAME} failed ({status}): {json.dumps(data)[:300]}")
-        print(f"   assigned {APP_NAME} -> meridian theme and logo")
+            die(f"assigning the theme to {name} failed ({status}): {json.dumps(data)[:300]}")
+        print(f"   assigned {name} -> meridian theme and logo")
     print("\nok")
 
 

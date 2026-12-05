@@ -1,0 +1,196 @@
+# The demo's identity data, in ThunderID's import format. Applied by
+# scripts/seed-thunderid.py (make seed-identity) through POST /import with
+# upsert, so it can be run again at any time and after a rebuild.
+#
+# Every id and client id is fixed here on purpose:
+#   - a user's id is their email address, and ThunderID puts the id in the
+#     token's `sub`, so the gateway's logs and Moesif show a readable user
+#   - the client ids are printed in the MCP hub documents and held in the
+#     sample apps' .env files, so they must survive a rebuild unchanged
+#
+# Values in double braces are secrets. They are passed as import variables
+# and are never written in this file. (Do not write a braces example in a
+# comment: the whole file is a template, comments included.)
+
+resource_type: user
+id: alice@abc.com
+type: Person
+ouHandle: default
+attributes:
+  username: alice@abc.com
+  sub: alice@abc.com
+  email: alice@abc.com
+  name: Alice Fernando
+  given_name: Alice
+  family_name: Fernando
+credentials:
+  password: "{{ .PASSWORD_ALICE }}"
+---
+resource_type: user
+id: raj@abc.com
+type: Person
+ouHandle: default
+attributes:
+  username: raj@abc.com
+  sub: raj@abc.com
+  email: raj@abc.com
+  name: Raj Mehta
+  given_name: Raj
+  family_name: Mehta
+credentials:
+  password: "{{ .PASSWORD_RAJ }}"
+---
+resource_type: user
+id: frontdesk@meridianhotels.com
+type: Person
+ouHandle: default
+attributes:
+  username: frontdesk@meridianhotels.com
+  sub: frontdesk@meridianhotels.com
+  email: frontdesk@meridianhotels.com
+  name: Sam Okonkwo
+  given_name: Sam
+  family_name: Okonkwo
+credentials:
+  password: "{{ .PASSWORD_FRONTDESK }}"
+---
+# The two roles the gateway's mcp-authz policy on the Stay proxy checks.
+resource_type: role
+id: platinum
+name: platinum
+description: My Meridian Platinum member
+ouHandle: default
+permissions: []
+assignments:
+  - id: raj@abc.com
+    type: user
+---
+resource_type: role
+id: front-desk
+name: front-desk
+description: Meridian front desk staff
+ouHandle: default
+permissions: []
+assignments:
+  - id: frontdesk@meridianhotels.com
+    type: user
+---
+# Sign-in for the My Meridian sample app. `email` and `roles` go in the access
+# token because the gateway and the Stay server read them there.
+resource_type: application
+id: my-meridian-web
+name: My Meridian Web
+description: Sign-in for the My Meridian sample app
+type: browser
+ouHandle: default
+allowedUserTypes:
+  - Person
+inboundAuthConfig:
+  - type: oauth2
+    config:
+      clientId: e0yTT1ivhTn4kAVWqPv2iA
+      clientSecret: "{{ .MY_MERIDIAN_CLIENT_SECRET }}"
+      redirectUris:
+        {{- range .MY_MERIDIAN_REDIRECT_URIS }}
+        - "{{ . }}"
+        {{- end }}
+      postLogoutRedirectUris:
+        {{- range .MY_MERIDIAN_LOGOUT_URIS }}
+        - "{{ . }}"
+        {{- end }}
+      grantTypes: [authorization_code, refresh_token]
+      responseTypes: [code]
+      tokenEndpointAuthMethod: client_secret_basic
+      pkceRequired: true
+      publicClient: false
+      token:
+        accessToken:
+          userConfig:
+            validityPeriod: 3600
+            attributes: [email, name, given_name, family_name, roles]
+        idToken:
+          validityPeriod: 3600
+          userAttributes: [email, name, given_name, family_name, roles]
+        refreshToken:
+          validityPeriod: 86400
+      userInfo:
+        responseType: JSON
+        userAttributes: [email, name, given_name, family_name, roles]
+      scopeClaims:
+        email: [email]
+        profile: [name, family_name, given_name]
+        roles: [roles]
+---
+# The shared public client for MCP tools such as Claude Code. Its client id is
+# printed in the MCP hub's getting-started documents. No secret: what a user
+# may do is decided by who signs in.
+resource_type: application
+id: meridian-mcp-tools
+name: Meridian MCP Tools
+description: Shared public client that MCP tools such as Claude Code sign users in with
+type: browser
+ouHandle: default
+allowedUserTypes:
+  - Person
+inboundAuthConfig:
+  - type: oauth2
+    config:
+      clientId: 6FgYK8xbGVb6qw6fCrnuYg
+      redirectUris:
+        - http://localhost:8088/callback
+      grantTypes: [authorization_code, refresh_token]
+      responseTypes: [code]
+      tokenEndpointAuthMethod: none
+      pkceRequired: true
+      publicClient: true
+      token:
+        accessToken:
+          userConfig:
+            validityPeriod: 3600
+            attributes: [email, name, given_name, family_name, roles]
+        idToken:
+          validityPeriod: 3600
+          userAttributes: [email, name, given_name, family_name, roles]
+        refreshToken:
+          validityPeriod: 86400
+      userInfo:
+        responseType: JSON
+        userAttributes: [email, name, given_name, family_name, roles]
+      scopeClaims:
+        email: [email]
+        profile: [name, family_name, given_name]
+        roles: [roles]
+---
+# The public concierge chat signs nobody in, but the MCP proxies still need to
+# know which application is calling. This is that application's own identity.
+resource_type: application
+id: meridian-concierge-agent
+name: Meridian Concierge Agent
+description: The public Meridian concierge chat agent, calling MCP servers as itself
+type: m2m
+ouHandle: default
+inboundAuthConfig:
+  - type: oauth2
+    config:
+      clientId: RKufzXXd-LNaGS_0prc1Fw
+      clientSecret: "{{ .CONCIERGE_AGENT_CLIENT_SECRET }}"
+      grantTypes: [client_credentials]
+      tokenEndpointAuthMethod: client_secret_basic
+      publicClient: false
+---
+# What the seed and theme scripts sign in as. The seed script gives it the
+# Administrator role after import.
+resource_type: application
+id: meridian-demo-admin
+name: Meridian Demo Admin
+description: Used by scripts/seed-thunderid.py and scripts/theme-thunderid.py
+type: m2m
+ouHandle: default
+inboundAuthConfig:
+  - type: oauth2
+    config:
+      clientId: "{{ .ADMIN_CLIENT_ID }}"
+      clientSecret: "{{ .ADMIN_CLIENT_SECRET }}"
+      grantTypes: [client_credentials]
+      tokenEndpointAuthMethod: client_secret_basic
+      publicClient: false

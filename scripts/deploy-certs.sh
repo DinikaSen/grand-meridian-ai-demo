@@ -92,12 +92,13 @@ for d in "$WS_DIR" "$GW_DIR"; do
   echo "  $d"
   ( cd "$d" && sudo -u "$OWNER" docker compose up -d --force-recreate )
 done
-# ThunderID: recreate ONLY the server. Recreating the whole project would also
-# recreate thunderid-setup, and a setup run against populated volumes is not
-# something to invite on a certificate renewal.
+# ThunderID: recreate ONLY the server, hence --no-deps. Without it compose
+# also starts the two one-shot services the server depends on, and
+# thunderid-db-init copies the image's empty database over the live one: every
+# user, role and application gone on a certificate renewal. That happened once.
 if [[ -n "${IDP_DIR:-}" && -f "$IDP_DIR/docker-compose.yaml" ]]; then
   echo "  $IDP_DIR (server only)"
-  ( cd "$IDP_DIR" && sudo -u "$OWNER" docker compose up -d --force-recreate thunderid )
+  ( cd "$IDP_DIR" && sudo -u "$OWNER" docker compose up -d --no-deps --force-recreate thunderid )
 fi
 # uvicorn reads its certificate once at start, so the apps need recreating too.
 if [[ -f "$APPS_DIR/docker-compose.yaml" ]]; then

@@ -45,7 +45,8 @@ done
 
 # The certs volume only exists once setup has run, so on a first deployment the
 # placement above was a no-op. Do it now and recreate just the server.
+# --no-deps: without it compose re-runs the one-shot init services as well.
 sudo /etc/letsencrypt/renewal-hooks/deploy/deploy-certs.sh --no-recreate
-docker compose up -d --force-recreate thunderid
+docker compose up -d --no-deps --force-recreate thunderid
 
 docker compose ps --format 'table {{.Service}}\t{{.Status}}'

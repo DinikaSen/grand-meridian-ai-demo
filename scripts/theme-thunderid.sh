@@ -2,8 +2,8 @@
 # Gives ThunderID's sign-in page the Meridian Hotels look. Run from your machine:
 #   make theme-identity
 #
-# Rerunnable. Uses the same M2M client as seed-thunderid.sh; run that first,
-# because the theme is assigned to the sign-in application it creates.
+# Rerunnable, and seed-thunderid.sh runs it at its end, because re-importing an
+# application clears its theme. Uses the same admin client as that script.
 set -euo pipefail
 cd "$(dirname "$0")/.." && source ./env.sh && source ./scripts/secret.sh
 

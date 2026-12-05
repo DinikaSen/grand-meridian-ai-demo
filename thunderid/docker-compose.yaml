@@ -12,10 +12,13 @@
 
 services:
 
-  # Copies the initial database out of the image into the shared volume.
+  # Copies the initial database out of the image into the shared volume, but
+  # only into an empty volume. Compose runs this again whenever the project is
+  # brought up, and an unconditional copy would replace the live database with
+  # the empty one.
   thunderid-db-init:
     image: ${IMG_THUNDERID:?not set - written into .env by deploy-thunderid.sh}
-    command: sh -c "cp -r /opt/thunderid/database/* /data/"
+    command: sh -c "if [ -e /data/configdb.db ]; then echo 'database already present, left alone'; else cp -r /opt/thunderid/database/* /data/; fi"
     volumes:
       - thunderid-db:/data
     restart: "no"
