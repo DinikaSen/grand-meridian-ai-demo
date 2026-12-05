@@ -69,8 +69,8 @@ ACCESS_DENIED_FALLBACK = (
 # it reaches the model. Distinct from the two fallbacks above so that a policy
 # doing its job never reads as an outage.
 GUARDRAIL_REPLY = (
-    "I can't help with that one — the request was stopped by a guardrail before it "
-    "reached the model. Is there something about your stay at Meridian I can help with instead?"
+    "I can't help with that one. Is there something about your stay at "
+    "Meridian I can help with instead?"
 )
 
 # In-memory session store. Single-process scope. Multi-replica deploys would

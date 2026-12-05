@@ -171,7 +171,7 @@
   const scroll = () => requestAnimationFrame(() => (thread.scrollTop = thread.scrollHeight));
 
   const NOTES = {
-    blocked: ["Stopped at the gateway by a guardrail", "#B42318", "#fef3f2", "#f4c7c0"],
+    blocked: ["Stopped at the gateway by a policy", "#B42318", "#fef3f2", "#f4c7c0"],
     handed_over: ["The concierge may not book: handed to the Booking Agent over A2A", "#5b3a8c", "#f3eefb", "#dccff3"],
     denied: ["A tool was refused at the gateway: outside this agent's role", "#B45309", "#fffaeb", "#f5dfa8"],
     rate_limited: ["Rate limited at the gateway", "#B45309", "#fffaeb", "#f5dfa8"],
