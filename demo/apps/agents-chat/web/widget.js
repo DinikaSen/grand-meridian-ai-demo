@@ -86,8 +86,9 @@
       <span style="position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;transform:translateX(16px);"></span>
     </button>
     <span id="hc-guard-label" style="font-size:12px;font-weight:600;color:#047857;white-space:nowrap;">Guardrails on</span>
-    <a id="hc-inspect" href="/demo?session=${encodeURIComponent(SESSION_ID)}" target="_blank" rel="noopener"
-      style="margin-left:auto;font-size:11.5px;color:#3A5A8C;text-decoration:none;font-weight:600;white-space:nowrap;">See the agent activity ↗</a>`;
+    <a id="hc-inspect" href="/demo" target="_blank" rel="noopener"
+      title="A separate demo: the Concierge and Booking agents, and every call they make"
+      style="margin-left:auto;font-size:11.5px;color:#3A5A8C;text-decoration:none;font-weight:600;white-space:nowrap;">Agents at work ↗</a>`;
   panel.appendChild(guardBar);
 
   const guardBtn = guardBar.querySelector("#hc-guard");
@@ -103,8 +104,6 @@
     guardLabel.style.color = guardOn ? "#047857" : "#B42318";
     // Carry the switch position into the inspector, so it opens on the same
     // proxy the guest was just talking to rather than back on the default.
-    guardBar.querySelector("#hc-inspect").href =
-      `/demo?session=${encodeURIComponent(SESSION_ID)}&guardrails=${guardOn ? "on" : "off"}`;
     guardBtn.style.opacity = guardLocked ? ".45" : "1";
     guardBtn.style.cursor = guardLocked ? "not-allowed" : "pointer";
   }
@@ -268,7 +267,7 @@
       const res = await fetch("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, session_id: SESSION_ID, guardrails: guardOn }),
+        body: JSON.stringify({ message: text, session_id: SESSION_ID, guardrails: guardOn, agent: "assistant" }),
       });
       if (!res.ok) throw new Error(`Concierge returned ${res.status}`);
       const data = await res.json();
@@ -341,7 +340,7 @@
   };
 
   // ---- Setup ----
-  fetch("/prompts")
+  fetch("/prompts?page=site")
     .then((r) => r.json())
     .then((d) => {
       PROMPTS = d.prompts || [];
@@ -367,7 +366,7 @@
     .then((r) => r.json())
     .then((d) => {
       if (d.ok) {
-        status.textContent = `● Online · ${d.agents} agents on Agent Manager`;
+        status.textContent = "● Online · Guest Assistant on Agent Manager";
         status.style.color = "#8fe0b0";
       } else {
         const why = "configuration";

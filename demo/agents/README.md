@@ -1,6 +1,6 @@
 # Meridian Hotels agents
 
-The Agent Manager half of the demo: two agents, deployed on WSO2 Agent Manager
+The Agent Manager half of the demo: three agents, deployed on WSO2 Agent Manager
 from this directory into its Hotel Concierge project. The web page that talks
 to them is an ordinary app, in `demo/apps/agents-chat`.
 
@@ -8,6 +8,7 @@ to them is an ordinary app, in `demo/apps/agents-chat`.
 |---|---|---|---|---|
 | `concierge/` | `concierge-agent` | Concierge Agent | Chat API | The guest-facing agent. Answers about the hotels, rooms and prices. May not book. |
 | `booking/` | `booking-agent` | Booking Agent | A2A | Creates bookings for other agents. Not guest-facing. |
+| `concierge/` | `guest-assistant` | Guest Assistant | Chat API | The concierge's code with a bare prompt and no booking. Used only to show guardrails. |
 
 The manifests used to create them are in `manifests/`.
 
@@ -29,10 +30,27 @@ and this happens, in one turn:
 Nothing in the concierge's prompt stops it trying to book; the refusal comes
 from Agent Manager. The chat page shows these steps under the reply.
 
-The chat page also has a guardrails switch. The same LLM provider is attached
-to the concierge twice, once with guardrails on the attachment (prompt
-injection block, card-number masking, a topic rule) and once without, and each
-message says which to use.
+## Guardrails, and why there is a third agent
+
+The hotel page's chat window has a guardrails switch. The same LLM provider is
+attached to the agent twice, once with guardrails on the attachment (a
+prompt-injection block, masking of email addresses, phone numbers and card
+numbers, and a topic rule) and once without, and each message says which to
+use.
+
+That chat window talks to the Guest Assistant, not the concierge. To show what
+a guardrail adds, the agent has to misbehave without it, and the concierge will
+not: its prompt gives it a firm role, and the model holds to that role even
+with guardrails off. So the Guest Assistant is the same code run with
+`SYSTEM_PROMPT_VARIANT=plain` (a bare "You are a helpful assistant" prompt),
+`EXCLUDE_TOOLS=create_booking` and no `BOOKING_AGENT_URL`. With guardrails off
+it does whatever it is told; with them on, the gateway keeps it in line.
+
+The activity view (`/demo`) talks to the concierge and has no guardrails
+switch. It is about identity, tool access and the hand-over.
+
+Guardrail policies are set on the agent's LLM attachment
+(`/agents/<agent>/model-configs/<id>`), not on the LLM proxy object behind it.
 
 ## Who may call whom
 
@@ -69,7 +87,7 @@ those for a token per server and never sees another agent's.
 
 | Role | Scopes | Held by |
 |---|---|---|
-| Concierge | `meridian-concierge:read`, `meridian-reservations:read` | Concierge Agent |
+| Concierge | `meridian-concierge:read`, `meridian-reservations:read` | Concierge Agent, Guest Assistant |
 | Booking | the same, plus `meridian-reservations:book` (covers only `create_booking`) | Booking Agent |
 
 ## Settings
@@ -77,11 +95,12 @@ those for a token per server and never sees another agent's.
 | Variable | Used by | Meaning |
 |---|---|---|
 | `OPENAI_URL`, `OPENAI_API_KEY` | both | Set by Agent Manager when the LLM provider is attached; calls then go through its gateway. |
-| `OPENAI_GUARDED_URL`, `OPENAI_GUARDED_API_KEY` | concierge | The same provider attached a second time, with guardrails on the attachment. |
+| `OPENAI_GUARDED_URL`, `OPENAI_GUARDED_API_KEY` | concierge, guest assistant | The same provider attached a second time, with guardrails on the attachment. |
 | `OPENAI_API_KEY_DEFAULT` | both | Only if no provider is attached: calls OpenAI directly. |
 | `OPENAI_MODEL` | both | Defaults to `gpt-4o`. |
 | `BOOKING_AGENT_URL` | concierge | Address the Booking Agent is served under; its A2A JSON-RPC endpoint is `<url>/rpc`. |
-| `SYSTEM_PROMPT_VARIANT` | concierge | `broken` selects a weakened prompt, to show an evaluation score dropping. |
+| `SYSTEM_PROMPT_VARIANT` | concierge code | `broken` selects a weakened prompt, to show an evaluation score dropping. `plain` is the Guest Assistant's bare prompt. |
+| `EXCLUDE_TOOLS` | concierge code | Tool names to leave out. The Guest Assistant sets `create_booking`. |
 
 Each directory is built with the Python buildpack and started with
 `python main.py`.

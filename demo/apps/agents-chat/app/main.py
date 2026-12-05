@@ -1,9 +1,14 @@
-"""The Meridian Hotels site that talks to the Concierge Agent on Agent Manager.
+"""The Meridian Hotels site that talks to the agents on Agent Manager.
 
 A web app, not an agent. It serves the same pages as the AI Gateway chat app
 (demo/apps/chat-agent) — the hotel site with its concierge widget, and the
 presenter view at /demo — and makes the one backend call they need: the
-browser posts each message here, and this app calls the Concierge Agent.
+browser posts each message here, and this app calls an agent.
+
+Each page talks to a different agent, because each shows a different thing:
+the hotel site's chat window talks to the Guest Assistant (guardrails on an
+agent's LLM traffic), and /demo talks to the Concierge Agent (agent identity,
+tool access by role, and the hand-over to the Booking Agent).
 
 The agents require a ThunderID token on their endpoints. This app is an
 application registered in the Agent Manager environment's ThunderID; it signs
@@ -49,6 +54,9 @@ PROPERTIES_FILE = ROOT / "properties.json"
 # https://default-default.agents.<domain>. The Concierge Agent is <base>/<name>/chat.
 AGENTS_BASE = os.environ.get("AGENTS_BASE", "").rstrip("/")
 CONCIERGE = os.environ.get("CONCIERGE_AGENT", "concierge-agent")
+ASSISTANT = os.environ.get("ASSISTANT_AGENT", "guest-assistant")
+# What a page may ask for in `agent`, and who that is: (Agent Manager name, display name).
+AGENTS = {"concierge": (CONCIERGE, "Concierge Agent"), "assistant": (ASSISTANT, "Guest Assistant")}
 ACTOR = "Web app"
 MAX_TRACES = 50
 
@@ -173,6 +181,9 @@ class ChatRequest(BaseModel):
     message: str
     session_id: str
     guardrails: bool | None = None
+    # Which agent the page talks to: "assistant" (the chat window) or
+    # "concierge" (/demo). See AGENTS.
+    agent: str | None = None
 
 
 class ChatResponse(BaseModel):
@@ -201,7 +212,8 @@ async def chat(req: ChatRequest) -> ChatResponse:
     if not AGENTS_BASE:
         raise HTTPException(status_code=503, detail="AGENTS_BASE is not configured")
     guarded = True if req.guardrails is None else bool(req.guardrails)
-    url = f"{AGENTS_BASE}/{CONCIERGE}/chat"
+    agent_name, agent_label = AGENTS.get(req.agent or "concierge", AGENTS["concierge"])
+    url = f"{AGENTS_BASE}/{agent_name}/chat"
     agent_session = f"{req.session_id}.{GENERATION[req.session_id]}"
     trace: dict[str, Any] = {
         "id": uuid.uuid4().hex[:12],
@@ -227,7 +239,7 @@ async def chat(req: ChatRequest) -> ChatResponse:
     hop: dict[str, Any] = {
         "actor": ACTOR,
         "kind": "http",
-        "target": "Concierge Agent",
+        "target": agent_label,
         "title": "POST /chat",
         "at": int(time.time() * 1000),
         "status": "error",
@@ -265,10 +277,10 @@ async def chat(req: ChatRequest) -> ChatResponse:
             hop["children"] = data.get("steps") or []
             trace["outcome"] = _outcome(hop["children"], trace["blocked"])
         else:
-            log.warning("%s answered %s", CONCIERGE, resp.status_code)
+            log.warning("%s answered %s", agent_name, resp.status_code)
             hop["status"] = "denied" if resp.status_code in (401, 403) else "error"
     except httpx.HTTPError as e:
-        log.warning("call to %s failed: %s", CONCIERGE, e)
+        log.warning("call to %s failed: %s", agent_name, e)
         hop["detail"]["error"] = str(e)[:200]
     trace["events"].append(hop)
 
@@ -312,10 +324,12 @@ def _json_file(path: Path, key: str) -> dict[str, Any]:
 
 
 @app.get("/prompts")
-async def prompts() -> dict[str, Any]:
-    """The canned prompts for the demo."""
+async def prompts(page: str | None = None) -> dict[str, Any]:
+    """The canned prompts for the demo. `page` returns only that page's:
+    "site" for the chat window, "demo" for the activity view."""
     data = _json_file(PROMPTS_FILE, "prompts")
-    return {"prompts": data.get("prompts", []), **({"error": data["error"]} if "error" in data else {})}
+    items = [p for p in data.get("prompts", []) if not page or p.get("page") == page]
+    return {"prompts": items, **({"error": data["error"]} if "error" in data else {})}
 
 
 @app.get("/api/setup")
@@ -340,6 +354,7 @@ async def ui_config() -> dict[str, Any]:
         "guardrails_default": True,
         "model": os.environ.get("MODEL_LABEL", "gpt-4o"),
         "mcp_servers": ["Concierge MCP", "Reservations MCP"],
+        # The two agents /demo shows. The chat window's Guest Assistant is separate.
         "agents": ["Concierge Agent", "Booking Agent"],
         "my_meridian_url": "",
     }

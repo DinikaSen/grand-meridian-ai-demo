@@ -12,8 +12,6 @@ const SESSION =
 const $ = (id) => document.getElementById(id);
 const messages = $("messages");
 const inspBody = $("inspBody");
-const guardToggle = $("guardToggle");
-const guardInput = $("guardInput");
 
 let sending = false;
 
@@ -91,29 +89,13 @@ async function refreshInspector() {
 async function boot() {
   try {
     const cfg = await (await fetch("/config")).json();
-    /* ?guardrails=on|off — set by the widget's "Inspect at the gateway" link,
-       so this page opens with the switch where the guest left it. */
-    const asked = params.get("guardrails");
-    const start =
-      cfg.toggle_available && (asked === "on" || asked === "off") ? asked === "on" : cfg.guardrails_default;
-    guardInput.checked = start;
-    guardToggle.dataset.on = String(start);
-
-    if (!cfg.toggle_available) {
-      /* Only one proxy is configured, so the switch would move and change
-         nothing. Saying so beats demoing a toggle that does not toggle. */
-      guardToggle.setAttribute("aria-disabled", "true");
-      guardInput.disabled = true;
-      guardToggle.title =
-        "Only one LLM proxy is configured — set both LLM_BASE_URL_GUARDED and LLM_BASE_URL_UNGUARDED to enable the toggle.";
-    }
     $("modelLabel").textContent = [(cfg.agents || []).join(" + "), cfg.model].filter(Boolean).join("  ·  ");
   } catch {
     $("modelLabel").textContent = "config unavailable";
   }
 
   try {
-    const { prompts } = await (await fetch("/prompts")).json();
+    const { prompts } = await (await fetch("/prompts?page=demo")).json();
     const box = $("prompts");
     (prompts || []).forEach((p) => {
       const b = document.createElement("button");
@@ -145,18 +127,6 @@ async function boot() {
   }
 }
 
-guardToggle.addEventListener("click", (e) => {
-  if (guardInput.disabled) { e.preventDefault(); return; }
-  /* The click lands on the label, which toggles the input for us; read it
-     after the event completes. */
-  setTimeout(() => {
-    const on = guardInput.checked;
-    if (guardToggle.dataset.on !== String(on)) {
-      guardToggle.dataset.on = String(on);
-      divider(on ? "guardrails on — the agent uses the guarded LLM route" : "guardrails off — the agent uses the plain LLM route");
-    }
-  }, 0);
-});
 
 /* ---------- conversation ---------- */
 
@@ -173,7 +143,9 @@ async function send(text) {
     const r = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: text, session_id: SESSION, guardrails: guardInput.checked }),
+      /* This page is about identity and tool access, so it has no guardrails
+         switch: the concierge always uses its guarded LLM route. */
+      body: JSON.stringify({ message: text, session_id: SESSION, agent: "concierge" }),
     });
     dots.remove();
     if (!r.ok) {
