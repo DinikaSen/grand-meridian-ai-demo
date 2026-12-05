@@ -75,6 +75,38 @@ assignments:
   - id: frontdesk@meridianhotels.com
     type: user
 ---
+# The four MCP proxies on the gateway, registered as resource servers. An MCP
+# client names the server it wants a token for (the `resource` parameter), and
+# ThunderID refuses a sign-in for a resource it does not know. Each identifier
+# is exactly what the proxy publishes in its protected-resource metadata.
+resource_type: resource_server
+id: meridian-stay-mcp
+name: Meridian Stay MCP
+description: The Meridian Stay MCP server, behind the AI Gateway
+identifier: "{{ .GATEWAY_MCP_URL }}/default/meridian-stay/mcp"
+ouHandle: default
+---
+resource_type: resource_server
+id: meridian-concierge-mcp
+name: Meridian Concierge MCP
+description: The Meridian Concierge MCP server, behind the AI Gateway
+identifier: "{{ .GATEWAY_MCP_URL }}/default/meridian-concierge/mcp"
+ouHandle: default
+---
+resource_type: resource_server
+id: meridian-reservations-mcp
+name: Meridian Reservations MCP
+description: The Meridian Reservations MCP server, behind the AI Gateway
+identifier: "{{ .GATEWAY_MCP_URL }}/default/meridian-reservations/mcp"
+ouHandle: default
+---
+resource_type: resource_server
+id: meridian-events-and-venues-mcp
+name: Meridian Events and Venues MCP
+description: The Meridian Events and Venues MCP server, behind the AI Gateway
+identifier: "{{ .GATEWAY_MCP_URL }}/default/meridian-events-and-venues/mcp"
+ouHandle: default
+---
 # Sign-in for the My Meridian sample app. `email` and `roles` go in the access
 # token because the gateway and the Stay server read them there.
 resource_type: application

@@ -28,6 +28,7 @@ done
 export MY_MERIDIAN_REDIRECT_URIS="${MY_MERIDIAN_REDIRECT_URIS:-http://localhost:8081/callback,https://$HOST_GW:8446/callback}"
 
 THUNDERID_URL="https://$HOST_IDP:8090" \
+GATEWAY_MCP_URL="https://$HOST_GW:8443" \
 THUNDERID_CLIENT_ID="$(secret_get thunderid-m2m-client-id)" \
 THUNDERID_CLIENT_SECRET="$(secret_get thunderid-m2m-client-secret)" \
 DEMO_USER_PASSWORD_FORMAT="$(secret_get demo-user-password-format)" \

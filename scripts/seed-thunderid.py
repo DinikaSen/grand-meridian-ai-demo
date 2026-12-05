@@ -3,12 +3,14 @@
 
     THUNDERID_URL=https://<idp-host>:8090 \\
     THUNDERID_CLIENT_ID=... THUNDERID_CLIENT_SECRET=... \\
+    GATEWAY_MCP_URL=https://<gateway-host>:8443 \\
     DEMO_USER_PASSWORD_FORMAT='{Name}@...' python3 scripts/seed-thunderid.py
 
 `make seed-identity` supplies those from Secrets Manager.
 
 The data itself is thunderid/demo-resources.yaml, in ThunderID's import
-format: three users, two roles, and the applications the sample apps and MCP
+format: three users, two roles, the four MCP proxies as resource servers,
+and the applications the sample apps and MCP
 tools sign in with. This script sends it to POST /import with upsert, filling
 in the secrets as import variables.
 
@@ -55,6 +57,8 @@ ADMIN_TOKEN = os.environ.get("THUNDERID_TOKEN", "")
 # internet. DEMO_USER_PASSWORD (one password for everyone) still works.
 PASSWORD_FORMAT = os.environ.get("DEMO_USER_PASSWORD_FORMAT", "") or os.environ.get("DEMO_USER_PASSWORD", "")
 SYSTEM_RESOURCE = os.environ.get("THUNDERID_SYSTEM_RESOURCE", "https://localhost:8090/mcp")
+# Where MCP clients reach the gateway's MCP proxies: https://<gateway-host>:8443
+GATEWAY_MCP_URL = os.environ.get("GATEWAY_MCP_URL", "").rstrip("/")
 RESOURCES = os.path.join(HERE, "..", "thunderid", "demo-resources.yaml")
 ADMIN_ROLE = "Administrator"
 ADMIN_APP = "Meridian Demo Admin"
@@ -153,7 +157,8 @@ def listing(token: str, path: str, key: str) -> list[dict]:
 def main() -> None:
     for name, value in (("THUNDERID_URL", BASE), ("THUNDERID_CLIENT_ID", CLIENT_ID),
                         ("THUNDERID_CLIENT_SECRET", CLIENT_SECRET),
-                        ("DEMO_USER_PASSWORD_FORMAT", PASSWORD_FORMAT)):
+                        ("DEMO_USER_PASSWORD_FORMAT", PASSWORD_FORMAT),
+                        ("GATEWAY_MCP_URL", GATEWAY_MCP_URL)):
         if not value:
             die(f"{name} is not set")
 
@@ -175,6 +180,7 @@ def main() -> None:
         "MY_MERIDIAN_REDIRECT_URIS": REDIRECT_URIS,
         "MY_MERIDIAN_LOGOUT_URIS": [u.rsplit("/", 1)[0] + "/" for u in REDIRECT_URIS],
         "CONCIERGE_AGENT_CLIENT_SECRET": env_secret(CHAT_AGENT_ENV, "OAUTH_CLIENT_SECRET"),
+        "GATEWAY_MCP_URL": GATEWAY_MCP_URL,
         "ADMIN_CLIENT_ID": CLIENT_ID,
         "ADMIN_CLIENT_SECRET": CLIENT_SECRET,
     }
