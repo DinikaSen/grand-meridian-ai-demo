@@ -34,7 +34,7 @@ Usage
   ./generate.py --mode backfill --days 30 --dry-run /tmp/preview.ndjson
   ./generate.py --mode live --minutes 60 --limit 15       # smoke test
   ./generate.py --mode backfill --days 30                 # once per Moesif app
-  ./generate.py --mode live --minutes 60 --per-day 300    # what cron runs
+  ./generate.py --mode live --minutes 60 --per-day 100    # what cron runs
 
 MOESIF EVENTS CANNOT BE DELETED. Dry-run first, smoke-test a handful, and run
 the backfill once: running it twice doubles the history.

@@ -8,7 +8,7 @@ no LLM tokens.
 
 ## What it produces
 
-About 300 events a day, busier in working hours and lighter at weekends,
+About 100 events a day, busier in working hours and lighter at weekends,
 across every proxy in the demo:
 
 | Proxy | Provider | Who appears as the user |
@@ -54,7 +54,7 @@ By hand:
     ./generate.py --mode backfill --days 30 --dry-run /tmp/preview.ndjson   # posts nothing
     ./generate.py --mode live --minutes 60 --limit 15                       # smoke test
     ./generate.py --mode backfill --days 30                                 # history, ONCE
-    ./generate.py --mode live --minutes 60 --per-day 300                    # what cron runs
+    ./generate.py --mode live --minutes 60 --per-day 100                    # what cron runs
 
 **Moesif events cannot be deleted.** Dry-run first, and backfill a Moesif app
 only once: a second backfill doubles its history. The VM keeps a marker,
