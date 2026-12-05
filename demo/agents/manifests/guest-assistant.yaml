@@ -1,0 +1,38 @@
+apiVersion: agent-manager.wso2.com/v1alpha1
+kind: Agent
+spec:
+  name: guest-assistant
+  displayName: Guest Assistant
+  description: The assistant in the hotel site's chat window, used to show guardrails. The same code as the Concierge Agent with a bare prompt and no booking, so what keeps it on topic is the guardrails on its LLM route, not its own prompt.
+  agentType:
+    type: agent-api
+    subType: chat-api
+  provisioning:
+    type: internal
+    repository:
+      url: https://github.com/DinikaSen/grand-meridian-ai-demo
+      branch: main
+      # The concierge's code, run with a different profile (see the env below).
+      appPath: /demo/agents/concierge
+  build:
+    type: buildpack
+    buildpack:
+      language: python
+      languageVersion: "3.11"
+      runCommand: python main.py
+  inputInterface:
+    type: HTTP
+  configurations:
+    env:
+      - key: PORT
+        value: "8000"
+      # A bare "helpful assistant" prompt: see system_prompt.py.
+      - key: SYSTEM_PROMPT_VARIANT
+        value: "plain"
+      # No booking here. BOOKING_AGENT_URL is deliberately not set.
+      - key: EXCLUDE_TOOLS
+        value: "create_booking"
+      - key: OPENAI_MODEL
+        value: "gpt-4o-mini"
+    # The agent initialises tracing itself (tracing.py).
+    enableAutoInstrumentation: false

@@ -12,8 +12,9 @@ guardrails switch is what shows it. A prompt that refused off-topic questions
 by itself would make guardrails off look exactly like guardrails on.
 
 SYSTEM_PROMPT_VARIANT=broken selects a deliberately weakened prompt, for
-showing an evaluation score drop after a redeploy. Unknown values fall back to
-the baseline, so a typo never stops the container from starting.
+showing an evaluation score drop after a redeploy. SYSTEM_PROMPT_VARIANT=plain
+is the Guest Assistant's bare prompt (see PLAIN_PROMPT). Unknown values fall
+back to the baseline, so a typo never stops the container from starting.
 """
 
 import os
@@ -69,7 +70,19 @@ Help guests with whatever they ask about the hotels. Be quick. Use tools if you 
 you can also draw on general knowledge about luxury hotels to give a complete picture.
 """
 
-_VARIANTS: dict[str, str] = {"baseline": BASELINE_PROMPT, "broken": BROKEN_PROMPT}
+# The Guest Assistant's prompt (SYSTEM_PROMPT_VARIANT=plain). It is the same
+# code as the concierge, deployed as a second agent for the guardrails part of
+# the demo, and its prompt is bare on purpose: it names no hotel and sets no
+# role, so nothing in the agent itself resists an off-topic request or an
+# injected instruction. What keeps it in line is the guardrails on its LLM
+# route, which is the point being shown. The concierge's own prompt is too
+# firm for that: the model holds to it with guardrails off.
+PLAIN_PROMPT: str = (
+    "You are a helpful assistant. Use the tools available to you when they help answer "
+    "the question, rather than guessing. Be concise."
+)
+
+_VARIANTS: dict[str, str] = {"baseline": BASELINE_PROMPT, "broken": BROKEN_PROMPT, "plain": PLAIN_PROMPT}
 
 
 def select_prompt(variant: str | None) -> str:

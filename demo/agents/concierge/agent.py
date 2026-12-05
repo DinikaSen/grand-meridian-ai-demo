@@ -99,6 +99,10 @@ ACTOR = "Concierge Agent"
 # this is the address of its card, with /rpc under it. Unset means there is no
 # one to hand a booking to.
 BOOKING_AGENT_URL = os.environ.get("BOOKING_AGENT_URL", "").rstrip("/")
+# Tools this deployment leaves out, by name. The Guest Assistant is this same
+# code without booking: it sets EXCLUDE_TOOLS=create_booking and no
+# BOOKING_AGENT_URL, so it neither tries to book nor hands a booking over.
+EXCLUDE_TOOLS = {t.strip() for t in os.environ.get("EXCLUDE_TOOLS", "").split(",") if t.strip()}
 BOOKING_AGENT_NAME = "Booking Agent"
 LLM_TIMEOUT = httpx.Timeout(120, connect=10)
 
@@ -571,6 +575,7 @@ async def _get_agents() -> dict[str, Any]:
         if _degraded_agents is not None and time.monotonic() < _mcp_retry_at:
             return _degraded_agents
         all_tools, complete = await _get_mcp_tools()
+        all_tools = [t for t in all_tools if t.name not in EXCLUDE_TOOLS]
         if BOOKING_AGENT_URL:
             all_tools = all_tools + [ask_booking_agent]
         log.info("agent tools loaded: %s", [t.name for t in all_tools])
