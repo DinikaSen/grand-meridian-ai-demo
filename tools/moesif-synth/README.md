@@ -2,13 +2,13 @@
 
 Keeps the demo's Moesif workspace full of current, believable traffic, so
 someone showing only the analytics has something to show without first
-driving the apps. A cron job on the VM posts a few events every 15 minutes
+driving the apps. A cron job on the VM posts a few events every hour
 straight to Moesif's collector. Nothing goes through the gateway, so it costs
 no LLM tokens.
 
 ## What it produces
 
-About 900 events a day, busier in working hours and lighter at weekends,
+About 300 events a day, busier in working hours and lighter at weekends,
 across every proxy in the demo:
 
 | Proxy | Provider | Who appears as the user |
@@ -54,7 +54,7 @@ By hand:
     ./generate.py --mode backfill --days 30 --dry-run /tmp/preview.ndjson   # posts nothing
     ./generate.py --mode live --minutes 60 --limit 15                       # smoke test
     ./generate.py --mode backfill --days 30                                 # history, ONCE
-    ./generate.py --mode live --minutes 15                                  # what cron runs
+    ./generate.py --mode live --minutes 60 --per-day 300                    # what cron runs
 
 **Moesif events cannot be deleted.** Dry-run first, and backfill a Moesif app
 only once: a second backfill doubles its history. The VM keeps a marker,

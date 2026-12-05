@@ -2,7 +2,7 @@
 # Installs the synthetic Moesif traffic job on the demo VM.
 # Run from your machine:  make moesif-synth
 #
-# Copies the generator, installs the 15-minute cron job and runs one tick so
+# Copies the generator, installs the hourly cron job and runs one tick so
 # you can see it post. Rerunnable.
 #
 # It does NOT backfill history. Moesif events cannot be deleted, so that is a

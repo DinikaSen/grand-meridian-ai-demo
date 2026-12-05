@@ -1,5 +1,7 @@
 #!/bin/bash
-# Tops Moesif up with synthetic Meridian demo traffic for the last 15 minutes.
+# Tops Moesif up with synthetic Meridian demo traffic for the last hour.
+# About 300 events a day: Moesif counts every event against the plan, and the
+# dashboards open on the last 7 days, where an hourly top-up looks the same.
 # Installed as a root cron job; see /etc/cron.d/moesif-synth.
 #
 # Reads the collector application ID from the gateway's own env file, so the
@@ -22,4 +24,4 @@ if [ -z "$MOESIF_APPLICATION_ID" ]; then
   exit 1
 fi
 
-exec /usr/bin/python3 "$HOME_DIR/generate.py" --mode live --minutes 15
+exec /usr/bin/python3 "$HOME_DIR/generate.py" --mode live --minutes 60 --per-day 300

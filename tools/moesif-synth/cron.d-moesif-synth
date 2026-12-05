@@ -1,6 +1,6 @@
-# Synthetic Moesif traffic for the Meridian demo, every 15 minutes.
+# Synthetic Moesif traffic for the Meridian demo, once an hour.
 # The generator lives in /opt/wso2/moesif-synth/.
 # To stop:  sudo rm /etc/cron.d/moesif-synth
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-*/15 * * * * root /usr/local/bin/moesif-synth-tick.sh >> /var/log/moesif-synth.log 2>&1
+0 * * * * root /usr/local/bin/moesif-synth-tick.sh >> /var/log/moesif-synth.log 2>&1
